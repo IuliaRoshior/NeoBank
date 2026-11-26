@@ -1,45 +1,286 @@
 <?php
 declare(strict_types=1);
+
+/**
+ * NeoBank — авторизация пользователя.
+ *
+ * Файл: public/login.php
+ *
+ * Назначение:
+ * Отображение формы входа и обработка данных авторизации.
+ *
+ * Этапы авторизации:
+ * 1. Проверка существующей сессии пользователя.
+ * 2. Получение данных формы методом POST.
+ * 3. Проверка CSRF-токена и CAPTCHA.
+ * 4. Поиск пользователя в PostgreSQL по email.
+ * 5. Проверка пароля по сохранённому хешу.
+ * 6. Создание авторизованной сессии.
+ * 7. Перенаправление в личный кабинет.
+ *
+ * Безопасность:
+ * - серверная обработка данных;
+ * - CSRF-защита;
+ * - CAPTCHA;
+ * - подготовленный SQL-запрос через PDO;
+ * - проверка пароля через password_verify();
+ * - экранирование выводимых значений.
+ */
+
+// Подключение основных модулей приложения.
 require dirname(__DIR__) . '/app/bootstrap.php';
+
+/**
+ * Проверка текущей авторизации.
+ *
+ * Если пользователь уже вошёл в систему,
+ * повторная авторизация не требуется.
+ *
+ * current_user() возвращает данные текущего
+ * пользователя или null.
+ */
 if (current_user()) {
     redirect('/dashboard.php');
 }
+
+// Переменная для сообщения об ошибке.
 $error = null;
+
+// Начальное значение поля электронной почты.
 $email = '';
+
+/**
+ * Обработка отправленной формы авторизации.
+ *
+ * Проверка REQUEST_METHOD определяет,
+ * что запрос был отправлен методом POST.
+ */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
+    /**
+     * Проверка CSRF-токена.
+     *
+     * verify_post() проверяет действительность
+     * защитного токена отправленной формы.
+     */
     verify_post();
-    $captchaValid = captcha_verify('login', trim((string)($_POST['captcha_answer'] ?? '')));
-    $email = strtolower(trim((string)($_POST['email'] ?? '')));
+
+    /**
+     * Проверка CAPTCHA на стороне PHP.
+     *
+     * captcha_verify() получает:
+     * - 'login' — идентификатор формы;
+     * - ответ, введённый пользователем.
+     *
+     * Результат проверки имеет тип boolean:
+     * true — ответ правильный;
+     * false — ответ неправильный или просроченный.
+     */
+    $captchaValid = captcha_verify(
+        'login',
+        trim((string)($_POST['captcha_answer'] ?? ''))
+    );
+
+    /**
+     * Получение данных авторизации.
+     *
+     * $_POST содержит значения отправленных полей.
+     *
+     * trim() удаляет пробелы по краям строки.
+     * strtolower() переводит email в нижний регистр.
+     *
+     * Пароль сохраняется в исходном виде только
+     * для проверки и не выводится на страницу.
+     */
+    $email = strtolower(
+        trim((string)($_POST['email'] ?? ''))
+    );
+
     $password = (string)($_POST['password'] ?? '');
+
+    /**
+     * Проверка результата CAPTCHA.
+     *
+     * При ошибке авторизация не выполняется.
+     */
     if (!$captchaValid) {
+
         $error = 'Неверный ответ CAPTCHA или время проверки истекло. Решите новый пример.';
+
     } else {
-        $query = db()->prepare('SELECT id, password_hash FROM users WHERE LOWER(email) = ?');
+
+        /**
+         * Поиск пользователя по email.
+         *
+         * SELECT получает из таблицы users:
+         * - id — идентификатор пользователя;
+         * - password_hash — сохранённый хеш пароля.
+         *
+         * LOWER(email) позволяет сравнивать email
+         * без учёта регистра.
+         *
+         * prepare() создаёт подготовленный запрос,
+         * в котором ? является параметром.
+         */
+        $query = db()->prepare(
+            'SELECT id, password_hash
+             FROM users
+             WHERE LOWER(email) = ?'
+        );
+
+        /**
+         * Выполнение SQL-запроса.
+         *
+         * execute() передаёт значение email
+         * отдельно от текста SQL-команды.
+         */
         $query->execute([$email]);
+
+        /**
+         * Получение результата запроса.
+         *
+         * fetch() возвращает одну запись
+         * пользователя или false, если
+         * подходящий пользователь не найден.
+         */
         $user = $query->fetch();
-        if (!$user || !password_verify($password, $user['password_hash'])) {
+
+        /**
+         * Проверка учётных данных.
+         *
+         * !$user проверяет существование пользователя.
+         *
+         * password_verify() проверяет соответствие
+         * введённого пароля сохранённому хешу.
+         *
+         * Исходный пароль в PostgreSQL не хранится.
+         *
+         * Сообщение об ошибке одинаковое для
+         * неизвестного email и неверного пароля.
+         */
+        if (
+            !$user ||
+            !password_verify(
+                $password,
+                $user['password_hash']
+            )
+        ) {
+
             $error = 'Неверный email или пароль.';
+
         } else {
+
+            /**
+             * Успешная авторизация.
+             *
+             * login_user() сохраняет идентификатор
+             * пользователя в PHP-сессии.
+             */
             login_user((int)$user['id']);
+
+            // Переход в личный кабинет.
             redirect('/dashboard.php');
         }
     }
 }
+
+// Формирование верхней части HTML-страницы.
 page_header('Вход');
 ?>
+
+<!-- Основной блок страницы авторизации. -->
 <section class="auth-layout">
- <div class="auth-panel"><div class="eyebrow">WELCOME BACK</div><h1>С возвращением</h1><p>Войди, чтобы просматривать счета и историю учебных операций.</p></div>
+
+ <!-- Информационная часть страницы. -->
+ <div class="auth-panel">
+  <div class="eyebrow">WELCOME BACK</div>
+  <h1>С возвращением</h1>
+  <p>Войди, чтобы просматривать счета и историю учебных операций.</p>
+ </div>
+
+ <!-- Форма входа пользователя. -->
  <div class="panel auth-form">
+
   <h2>Вход в NeoBank</h2>
-  <?php if ($error): ?><p class="error" role="alert"><?= e($error) ?></p><?php endif; ?>
+
+  <!-- Вывод ошибки, полученной от PHP-обработчика. -->
+  <?php if ($error): ?>
+   <p class="error" role="alert">
+    <?= e($error) ?>
+   </p>
+  <?php endif; ?>
+
+  <!--
+   Форма авторизации.
+
+   method="post" — отправка данных методом POST.
+   action="/login.php" — адрес обработчика.
+
+   Данные формы поступают в PHP через $_POST.
+  -->
   <form method="post" action="/login.php">
+
+   <!-- Скрытое поле с CSRF-токеном. -->
    <?= csrf_field() ?>
-   <label>Email<input type="email" name="email" maxlength="254" autocomplete="username" required value="<?= e($email) ?>"></label>
-   <label>Пароль<input type="password" name="password" autocomplete="current-password" required></label>
+
+   <!--
+    Поле электронной почты.
+
+    Атрибуты type, maxlength и required
+    задают ограничения на стороне браузера.
+   -->
+   <label>Email
+    <input
+        type="email"
+        name="email"
+        maxlength="254"
+        autocomplete="username"
+        required
+        value="<?= e($email) ?>"
+    >
+   </label>
+
+   <!--
+    Поле пароля.
+
+    type="password" скрывает символы при вводе.
+    Значение пароля не возвращается в HTML
+    при повторном отображении формы.
+   -->
+   <label>Пароль
+    <input
+        type="password"
+        name="password"
+        autocomplete="current-password"
+        required
+    >
+   </label>
+
+   <!--
+    Формирование математической CAPTCHA.
+
+    captcha_field() отображает задание
+    и поле для ответа пользователя.
+   -->
    <?= captcha_field('login') ?>
-   <button type="submit" class="button wide">Войти</button>
+
+   <!-- Отправка данных для серверной проверки. -->
+   <button type="submit" class="button wide">
+    Войти
+   </button>
+
   </form>
-  <p class="helper">Нет аккаунта? <a href="/register.php">Зарегистрироваться</a></p>
+
+  <!-- Ссылка на страницу регистрации. -->
+  <p class="helper">
+   Нет аккаунта?
+   <a href="/register.php">Зарегистрироваться</a>
+  </p>
+
  </div>
 </section>
-<?php page_footer(); ?>
+
+<?php
+// Формирование нижней части HTML-страницы.
+page_footer();
+?>

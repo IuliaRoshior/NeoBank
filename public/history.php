@@ -9,7 +9,9 @@ $filters = [
     'min_amount' => trim((string)($_GET['min_amount'] ?? '')),
     'max_amount' => trim((string)($_GET['max_amount'] ?? '')),
     'search' => trim((string)($_GET['search'] ?? '')),
+    'category_id' => trim((string)($_GET['category_id'] ?? '')),
 ];
+$categories = db()->query('SELECT id, name FROM categories ORDER BY name')->fetchAll();
 $errors = [];
 $conditions = ['(s.user_id = ? OR d.user_id = ?)'];
 $params = [(int)$user['id'], (int)$user['id']];
@@ -43,13 +45,21 @@ foreach (['min_amount' => '>=', 'max_amount' => '<='] as $field => $operator) {
         $params[] = cents_to_decimal($cents);
     }
 }
+if ($filters['category_id'] !== '') {
+    $knownCategoryIds = array_map('strval', array_column($categories, 'id'));
+    if (!in_array($filters['category_id'], $knownCategoryIds, true)) {
+        $errors[] = 'Неизвестная категория.';
+    } else {
+        $conditions[] = 't.category_id = ?';
+        $params[] = (int)$filters['category_id'];
+    }
+}
 if ($filters['search'] !== '') {
     if (text_length($filters['search']) > 100) {
         $errors[] = 'Поисковая строка слишком длинная.';
     } else {
-        $conditions[] = '(COALESCE(t.description, \'\') ILIKE ? OR c.name ILIKE ?)';
+        $conditions[] = 'COALESCE(t.description, \'\') ILIKE ?';
         $like = '%' . $filters['search'] . '%';
-        $params[] = $like;
         $params[] = $like;
     }
 }
@@ -71,7 +81,7 @@ if (!$errors) {
 }
 page_header('История операций', $user);
 ?>
-<div class="page-heading"><div><div class="eyebrow">SEARCH & FILTERS</div><h1>История операций</h1><p>Находи свои операции по дате, типу, сумме и описанию.</p></div></div>
+<div class="page-heading"><div><div class="eyebrow">SEARCH & FILTERS</div><h1>История операций</h1><p>Находи свои операции по дате, типу, категории, сумме и описанию.</p></div></div>
 <section class="panel section"><h2>Найти операцию</h2>
  <?php foreach ($errors as $error): ?><p class="error" role="alert"><?= e($error) ?></p><?php endforeach; ?>
  <form action="/history.php" method="get" class="filter-form">
@@ -85,7 +95,13 @@ page_header('История операций', $user);
    <label>По дату<input type="date" name="date_to" value="<?= e($filters['date_to']) ?>"></label>
    <label>Сумма от<input type="number" name="min_amount" min="0.01" step="0.01" value="<?= e($filters['min_amount']) ?>"></label>
    <label>Сумма до<input type="number" name="max_amount" min="0.01" step="0.01" value="<?= e($filters['max_amount']) ?>"></label>
-   <label>Описание / категория<input type="search" name="search" maxlength="100" value="<?= e($filters['search']) ?>"></label>
+   <label>Категория<select name="category_id">
+     <option value="">Все категории</option>
+     <?php foreach ($categories as $category): ?>
+      <option value="<?= e($category['id']) ?>" <?= $filters['category_id'] === (string)$category['id'] ? 'selected' : '' ?>><?= e($category['name']) ?></option>
+     <?php endforeach; ?>
+   </select></label>
+   <label>Описание<input type="search" name="search" maxlength="100" value="<?= e($filters['search']) ?>"></label>
   </div>
   <div class="actions"><button class="button" type="submit">Найти</button><a class="button button-outline" href="/history.php">Сбросить</a></div>
  </form>
