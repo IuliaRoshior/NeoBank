@@ -1,0 +1,9 @@
+<?php
+/** Настройки локального подключения. Скопируйте в config.local.php. */
+return [
+    'db_host' => '127.0.0.1',
+    'db_port' => '5432',
+    'db_name' => 'project_neobank',
+    'db_user' => 'postgres',
+    'db_password' => 'REPLACE_WITH_YOUR_POSTGRES_PASSWORD',
+];
