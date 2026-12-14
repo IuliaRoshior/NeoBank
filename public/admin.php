@@ -2,86 +2,86 @@
 declare(strict_types=1);
 
 /**
- * NeoBank — административная панель.
+ * NeoBank — administration panel.
  *
- * Файл: public/admin.php
+ * File: public/admin.php
  *
- * Назначение:
- * Обработка административных действий и отображение
- * данных пользователей и категорий финансовых операций.
+ * Purpose:
+ * Handles administrative actions and displays
+ * user data and financial transaction categories.
  *
- * Возможности администратора:
- * 1. Просмотр зарегистрированных пользователей.
- * 2. Создание учётных записей с ролью ADMIN.
- * 3. Просмотр категорий операций.
- * 4. Добавление категорий.
- * 5. Редактирование категорий.
- * 6. Удаление категорий.
+ * Administrator capabilities:
+ * 1. View registered users.
+ * 2. Create accounts with the ADMIN role.
+ * 3. View transaction categories.
+ * 4. Add categories.
+ * 5. Edit categories.
+ * 6. Delete categories.
  *
- * Безопасность:
- * - проверка роли ADMIN на сервере;
- * - проверка CSRF-токена;
- * - серверная валидация введённых данных;
- * - подготовленные SQL-запросы через PDO;
- * - хеширование паролей;
- * - экранирование выводимых значений;
- * - обработка исключений.
+ * Security:
+ * - server-side ADMIN role verification;
+ * - CSRF token verification;
+ * - server-side input validation;
+ * - prepared SQL statements using PDO;
+ * - password hashing;
+ * - escaping output values;
+ * - exception handling.
  */
 
-// Подключение и инициализация приложения.
+// Include and initialize the application.
 require dirname(__DIR__) . '/app/bootstrap.php';
 
 /**
- * Проверка прав доступа.
+ * Verify access permissions.
  *
- * require_admin() разрешает доступ только пользователям
- * с ролью ADMIN. Если пользователь не авторизован
- * или не имеет необходимых прав, доступ отклоняется.
+ * require_admin() grants access only to users
+ * with the ADMIN role. If the user is not authenticated
+ * or lacks the required permissions, access is denied.
  *
- * При успешной проверке возвращаются данные
- * текущего администратора.
+ * If verification succeeds, the function returns
+ * the current administrator's data.
  */
 $user = require_admin();
 
-// Сообщение об ошибке административной операции.
+// Error message for an administrative operation.
 $error = null;
 
 /**
- * Обработка отправленных форм.
+ * Process submitted forms.
  *
- * Административные операции выполняются только
- * при получении HTTP-запроса методом POST.
+ * Administrative operations are performed only
+ * when an HTTP POST request is received.
  */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    // Проверка CSRF-токена на стороне сервера.
+    // Verify the CSRF token on the server side.
     verify_post();
 
     /**
-     * Определение выбранного действия.
+     * Determine the selected action.
      *
-     * Скрытое поле action передаётся из HTML-формы.
-     * По его значению PHP выбирает нужную операцию.
+     * The hidden action field is submitted by the HTML form.
+     * PHP selects the appropriate operation based on its value.
      */
     $action = (string)($_POST['action'] ?? '');
 
     try {
 
         /**
-         * Создание нового администратора.
+         * Create a new administrator.
          *
-         * Проверяются имя, email и длина пароля.
-         * После успешной проверки пароль хешируется,
-         * а новая запись добавляется в таблицу users.
+         * The name, email address and password length are validated.
+         * After successful validation, the password is hashed,
+         * and a new record is inserted into the users table.
          */
         if ($action === 'create_admin') {
 
-            // Получение и нормализация данных формы.
+            // Retrieve and normalize form data.
             $name = trim((string)($_POST['full_name'] ?? ''));
             $email = strtolower(trim((string)($_POST['email'] ?? '')));
             $password = (string)($_POST['password'] ?? '');
 
-            // Серверная валидация введённых данных.
+            // Perform server-side input validation.
             if (
                 $name === '' ||
                 text_length($name) > 100 ||
@@ -91,16 +91,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 strlen($password) > 128
             ) {
                 throw new DomainException(
-                    'Заполните имя, корректный email и пароль длиной 10–128 символов.'
+                    'Enter a name, a valid email address and a password of 10–128 characters.'
                 );
             }
 
             /**
-             * Подготовка SQL-запроса INSERT.
+             * Prepare the SQL INSERT statement.
              *
-             * Знаки ? являются позиционными параметрами.
-             * Реальные значения передаются через execute(),
-             * отдельно от текста SQL-запроса.
+             * Question marks (?) are positional parameters.
+             * Actual values are passed through execute(),
+             * separately from the SQL statement text.
              */
             $stmt = db()->prepare(
                 'INSERT INTO users
@@ -108,7 +108,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                  VALUES (?, ?, ?, ?)'
             );
 
-            // Сохранение администратора в PostgreSQL.
+            // Save the administrator in PostgreSQL.
             $stmt->execute([
                 $name,
                 $email,
@@ -116,54 +116,54 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'ADMIN'
             ]);
 
-            // Уведомление об успешном создании.
-            flash('Новая учётная запись администратора создана.');
+            // Notify the user of successful account creation.
+            flash('A new administrator account has been created.');
 
         /**
-         * Добавление категории финансовых операций.
+         * Add a financial transaction category.
          *
-         * Категория содержит название и необязательное
-         * описание. Данные сохраняются в categories.
+         * A category contains a name and an optional
+         * description. The data is stored in categories.
          */
         } elseif ($action === 'add_category') {
 
             $name = trim((string)($_POST['name'] ?? ''));
             $description = trim((string)($_POST['description'] ?? ''));
 
-            // Проверка допустимой длины значений.
+            // Validate the permitted lengths of the values.
             if (
                 $name === '' ||
                 text_length($name) > 60 ||
                 text_length($description) > 255
             ) {
                 throw new DomainException(
-                    'Название категории обязательно (до 60 символов), описание — до 255.'
+                    'The category name is required (up to 60 characters); the description may contain up to 255 characters.'
                 );
             }
 
-            // Подготовка запроса на добавление категории.
+            // Prepare the statement to add a category.
             $stmt = db()->prepare(
                 'INSERT INTO categories (name, description)
                  VALUES (?, ?)'
             );
 
-            // Пустое описание сохраняется как SQL NULL.
+            // An empty description is stored as SQL NULL.
             $stmt->execute([
                 $name,
                 $description === '' ? null : $description
             ]);
 
-            flash('Категория добавлена.');
+            flash('Category added.');
 
         /**
-         * Редактирование существующей категории.
+         * Edit an existing category.
          *
-         * Категория определяется по первичному ключу id.
-         * Изменяются название и описание.
+         * The category is identified by its primary key, id.
+         * The name and description are updated.
          */
         } elseif ($action === 'edit_category') {
 
-            // Проверка идентификатора как целого числа.
+            // Validate the identifier as an integer.
             $id = filter_var(
                 $_POST['category_id'] ?? null,
                 FILTER_VALIDATE_INT
@@ -172,7 +172,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $name = trim((string)($_POST['name'] ?? ''));
             $description = trim((string)($_POST['description'] ?? ''));
 
-            // Серверная проверка идентификатора и полей.
+            // Perform server-side validation of the identifier and fields.
             if (
                 $id === false ||
                 $id <= 0 ||
@@ -181,11 +181,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 text_length($description) > 255
             ) {
                 throw new DomainException(
-                    'Некорректные данные категории.'
+                    'Invalid category data.'
                 );
             }
 
-            // UPDATE изменяет запись с указанным id.
+            // UPDATE modifies the record with the specified id.
             $stmt = db()->prepare(
                 'UPDATE categories
                  SET name = ?, description = ?
@@ -198,15 +198,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $id
             ]);
 
-            flash('Категория изменена.');
+            flash('Category updated.');
 
         /**
-         * Удаление категории.
+         * Delete a category.
          *
-         * Перед удалением проверяется идентификатор.
-         * PostgreSQL не разрешит удалить категорию,
-         * используемую финансовыми операциями,
-         * поскольку действует ограничение внешнего ключа.
+         * The identifier is validated before deletion.
+         * PostgreSQL prevents deletion of a category
+         * used by financial transactions
+         * because of the foreign key constraint.
          */
         } elseif ($action === 'delete_category') {
 
@@ -217,54 +217,54 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($id === false || $id <= 0) {
                 throw new DomainException(
-                    'Некорректный идентификатор категории.'
+                    'Invalid category identifier.'
                 );
             }
 
-            // DELETE удаляет категорию по первичному ключу.
+            // DELETE removes the category by its primary key.
             $stmt = db()->prepare(
                 'DELETE FROM categories WHERE id = ?'
             );
 
             $stmt->execute([$id]);
 
-            flash('Категория удалена.');
+            flash('Category deleted.');
 
         } else {
 
-            // Защита от неподдерживаемых действий.
+            // Prevent unsupported actions.
             throw new DomainException(
-                'Неизвестное действие администратора.'
+                'Unknown administrator action.'
             );
         }
 
         /**
-         * Перенаправление после успешного POST-запроса.
+         * Redirect after a successful POST request.
          *
-         * Позволяет обновить административную страницу
-         * без повторной отправки формы.
+         * Allows the administration page to be refreshed
+         * without resubmitting the form.
          */
         redirect('/admin.php');
 
     /**
-     * Обработка ошибок пользовательских данных.
+     * Handle invalid user input.
      *
-     * DomainException возникает, когда серверная
-     * проверка обнаруживает некорректные значения.
+     * DomainException is thrown when server-side
+     * validation detects invalid values.
      */
     } catch (DomainException $exception) {
 
         $error = $exception->getMessage();
 
     /**
-     * Обработка ошибок PostgreSQL и PDO.
+     * Handle PostgreSQL and PDO errors.
      *
-     * Техническая ошибка записывается в журнал сервера.
-     * Пользователю выводится понятное сообщение.
+     * The technical error is written to the server log.
+     * A user-friendly message is displayed.
      *
      * SQLSTATE:
-     * 23505 — нарушение UNIQUE;
-     * 23503 — нарушение FOREIGN KEY.
+     * 23505 — UNIQUE constraint violation;
+     * 23503 — FOREIGN KEY constraint violation.
      */
     } catch (PDOException $exception) {
 
@@ -272,24 +272,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $error = match ($exception->getCode()) {
             '23505' =>
-                'Такой email или название категории уже существует.',
+                'This email address or category name already exists.',
 
             '23503' =>
-                'Нельзя удалить категорию: её используют финансовые операции.',
+                'This category cannot be deleted because it is used by financial transactions.',
 
             default =>
-                'Не удалось выполнить действие. Проверьте данные и повторите попытку.',
+                'The action could not be completed. Check the data and try again.',
         };
     }
 }
 
 /**
- * Получение пользователей из PostgreSQL.
+ * Retrieve users from PostgreSQL.
  *
- * SELECT возвращает зарегистрированных пользователей,
- * включая их идентификаторы, имена, email и роли.
+ * SELECT returns registered users,
+ * including their identifiers, names, email addresses and roles.
  *
- * fetchAll() получает все строки результата.
+ * fetchAll() retrieves all rows from the result set.
  */
 $users = db()->query(
     'SELECT id, full_name, email, role, created_at
@@ -297,45 +297,45 @@ $users = db()->query(
 )->fetchAll();
 
 /**
- * Получение списка категорий.
+ * Retrieve the list of categories.
  *
- * Категории выводятся в административной панели
- * и используются в формах редактирования.
+ * Categories are displayed in the administration panel
+ * and used in the editing forms.
  */
 $categories = db()->query(
     'SELECT id, name, description
      FROM categories ORDER BY id'
 )->fetchAll();
 
-// Формирование общей верхней части HTML-страницы.
-page_header('Администратор', $user);
+// Generate the common HTML page header.
+page_header('Administrator', $user);
 ?>
 
-<!-- Заголовок административной панели. -->
+<!-- Administration panel heading. -->
 <div class="page-heading">
  <div>
   <div class="eyebrow">ADMIN CONSOLE</div>
-  <h1>Панель администратора</h1>
-  <p>Управление учётными записями администраторов и категориями NeoBank.</p>
+  <h1>Administration Panel</h1>
+  <p>Manage administrator accounts and NeoBank categories.</p>
  </div>
 </div>
 
-<!-- Вывод серверного сообщения об ошибке. -->
+<!-- Display the server-side error message. -->
 <?php if ($error): ?>
  <p class="error" role="alert"><?= e($error) ?></p>
 <?php endif; ?>
 
 <div class="dashboard-grid align-start">
 
- <!-- Форма создания нового администратора. -->
+ <!-- Form for creating a new administrator. -->
  <section class="panel">
-  <h2>Создать администратора</h2>
+  <h2>Create Administrator</h2>
 
   <form method="post" action="/admin.php">
    <?= csrf_field() ?>
    <input type="hidden" name="action" value="create_admin">
 
-   <label>Имя
+   <label>Name
     <input type="text" name="full_name" maxlength="100" required>
    </label>
 
@@ -343,50 +343,50 @@ page_header('Администратор', $user);
     <input type="email" name="email" maxlength="254" required>
    </label>
 
-   <label>Пароль
+   <label>Password
     <input type="password" name="password"
            minlength="10" maxlength="128" required>
    </label>
 
-   <button class="button" type="submit">Создать ADMIN</button>
+   <button class="button" type="submit">Create Administrator</button>
   </form>
  </section>
 
- <!-- Форма добавления категории. -->
+ <!-- Form for adding a category. -->
  <section class="panel">
-  <h2>Добавить категорию</h2>
+  <h2>Add Category</h2>
 
   <form method="post" action="/admin.php">
    <?= csrf_field() ?>
    <input type="hidden" name="action" value="add_category">
 
-   <label>Название
+   <label>Name
     <input type="text" name="name" maxlength="60" required>
    </label>
 
-   <label>Описание
+   <label>Description
     <input type="text" name="description" maxlength="255">
    </label>
 
-   <button class="button" type="submit">Добавить</button>
+   <button class="button" type="submit">Add</button>
   </form>
  </section>
 
 </div>
 
-<!-- Таблица зарегистрированных пользователей. -->
+<!-- Table of registered users. -->
 <section class="panel section">
- <h2>Пользователи · <?= count($users) ?></h2>
+ <h2>Users · <?= count($users) ?></h2>
 
  <div class="table-wrap">
   <table>
    <thead>
     <tr>
      <th>ID</th>
-     <th>Имя</th>
+     <th>Name</th>
      <th>Email</th>
-     <th>Роль</th>
-     <th>Создан</th>
+     <th>Role</th>
+     <th>Created At</th>
     </tr>
    </thead>
    <tbody>
@@ -408,14 +408,14 @@ page_header('Администратор', $user);
  </div>
 </section>
 
-<!-- Список категорий с формами изменения и удаления. -->
+<!-- List of categories with editing and deletion forms. -->
 <section class="panel section">
- <h2>Категории · <?= count($categories) ?></h2>
+ <h2>Categories · <?= count($categories) ?></h2>
 
  <p class="helper">
-  Каждую категорию можно изменить. Удаление категории
-  с существующими транзакциями ограничено внешним
-  ключом PostgreSQL.
+  Each category can be edited. Deletion of a category
+  with existing transactions is restricted by a PostgreSQL
+  foreign key constraint.
  </p>
 
  <div class="admin-categories">
@@ -423,7 +423,7 @@ page_header('Администратор', $user);
  <?php foreach ($categories as $category): ?>
   <div class="admin-category">
 
-   <!-- Изменение существующей категории. -->
+   <!-- Edit an existing category. -->
    <form method="post" action="/admin.php"
          class="edit-category-form">
 
@@ -433,24 +433,24 @@ page_header('Администратор', $user);
     <input type="hidden" name="category_id"
            value="<?= (int)$category['id'] ?>">
 
-    <label>Название
+    <label>Name
      <input type="text" name="name" maxlength="60"
             required value="<?= e($category['name']) ?>">
     </label>
 
-    <label>Описание
+    <label>Description
      <input type="text" name="description" maxlength="255"
             value="<?= e($category['description']) ?>">
     </label>
 
     <button class="button button-small" type="submit">
-     Сохранить
+     Save
     </button>
    </form>
 
-   <!-- Удаление категории по её идентификатору. -->
+   <!-- Delete a category by its identifier. -->
    <form method="post" action="/admin.php"
-         onsubmit="return confirm('Удалить эту категорию?');">
+         onsubmit="return confirm('Delete this category?');">
 
     <?= csrf_field() ?>
 
@@ -459,7 +459,7 @@ page_header('Администратор', $user);
            value="<?= (int)$category['id'] ?>">
 
     <button class="button button-danger button-small"
-            type="submit">Удалить</button>
+            type="submit">Delete</button>
    </form>
 
   </div>
@@ -469,6 +469,6 @@ page_header('Администратор', $user);
 </section>
 
 <?php
-// Вывод общей нижней части HTML-страницы.
+// Generate the common HTML page footer.
 page_footer();
 ?>

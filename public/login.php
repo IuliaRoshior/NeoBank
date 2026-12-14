@@ -2,79 +2,79 @@
 declare(strict_types=1);
 
 /**
- * NeoBank — авторизация пользователя.
+ * NeoBank — user authentication.
  *
- * Файл: public/login.php
+ * File: public/login.php
  *
- * Назначение:
- * Отображение формы входа и обработка данных авторизации.
+ * Purpose:
+ * Displays the login form and processes authentication data.
  *
- * Этапы авторизации:
- * 1. Проверка существующей сессии пользователя.
- * 2. Получение данных формы методом POST.
- * 3. Проверка CSRF-токена и CAPTCHA.
- * 4. Поиск пользователя в PostgreSQL по email.
- * 5. Проверка пароля по сохранённому хешу.
- * 6. Создание авторизованной сессии.
- * 7. Перенаправление в личный кабинет.
+ * Authentication stages:
+ * 1. Check the existing user session.
+ * 2. Retrieve form data using the POST method.
+ * 3. Verify the CSRF token and CAPTCHA.
+ * 4. Find the user in PostgreSQL by email.
+ * 5. Verify the password against the stored hash.
+ * 6. Create an authenticated session.
+ * 7. Redirect the user to the dashboard.
  *
- * Безопасность:
- * - серверная обработка данных;
- * - CSRF-защита;
+ * Security:
+ * - server-side data processing;
+ * - CSRF protection;
  * - CAPTCHA;
- * - подготовленный SQL-запрос через PDO;
- * - проверка пароля через password_verify();
- * - экранирование выводимых значений.
+ * - prepared SQL statement using PDO;
+ * - password verification using password_verify();
+ * - escaping output values.
  */
 
-// Подключение основных модулей приложения.
+// Include the core application modules.
 require dirname(__DIR__) . '/app/bootstrap.php';
 
 /**
- * Проверка текущей авторизации.
+ * Check the current authentication status.
  *
- * Если пользователь уже вошёл в систему,
- * повторная авторизация не требуется.
+ * If the user is already logged in,
+ * repeated authentication is not required.
  *
- * current_user() возвращает данные текущего
- * пользователя или null.
+ * current_user() returns the current user's
+ * data or null.
  */
 if (current_user()) {
     redirect('/dashboard.php');
 }
 
-// Переменная для сообщения об ошибке.
+// Variable for storing the error message.
 $error = null;
 
-// Начальное значение поля электронной почты.
+// Initial value of the email field.
 $email = '';
 
 /**
- * Обработка отправленной формы авторизации.
+ * Process the submitted login form.
  *
- * Проверка REQUEST_METHOD определяет,
- * что запрос был отправлен методом POST.
+ * Checking REQUEST_METHOD determines
+ * whether the request was sent using POST.
  */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     /**
-     * Проверка CSRF-токена.
+     * Verify the CSRF token.
      *
-     * verify_post() проверяет действительность
-     * защитного токена отправленной формы.
+     * verify_post() checks the validity
+     * of the submitted form's security token.
      */
     verify_post();
 
     /**
-     * Проверка CAPTCHA на стороне PHP.
+     * Server-side CAPTCHA verification.
      *
-     * captcha_verify() получает:
-     * - 'login' — идентификатор формы;
-     * - ответ, введённый пользователем.
+     * captcha_verify() receives:
+     * - 'login' — the form identifier;
+     * - the answer entered by the user.
      *
-     * Результат проверки имеет тип boolean:
-     * true — ответ правильный;
-     * false — ответ неправильный или просроченный.
+     * The verification result is a boolean:
+     * true — the answer is correct;
+     * false — the answer is incorrect or expired.
      */
     $captchaValid = captcha_verify(
         'login',
@@ -82,15 +82,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     );
 
     /**
-     * Получение данных авторизации.
+     * Retrieve authentication data.
      *
-     * $_POST содержит значения отправленных полей.
+     * $_POST contains the submitted field values.
      *
-     * trim() удаляет пробелы по краям строки.
-     * strtolower() переводит email в нижний регистр.
+     * trim() removes whitespace from both ends of a string.
+     * strtolower() converts the email to lowercase.
      *
-     * Пароль сохраняется в исходном виде только
-     * для проверки и не выводится на страницу.
+     * The password is retained in its original form
+     * only for verification and is not displayed on the page.
      */
     $email = strtolower(
         trim((string)($_POST['email'] ?? ''))
@@ -99,28 +99,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password = (string)($_POST['password'] ?? '');
 
     /**
-     * Проверка результата CAPTCHA.
+     * Check the CAPTCHA verification result.
      *
-     * При ошибке авторизация не выполняется.
+     * Authentication is not performed if verification fails.
      */
     if (!$captchaValid) {
 
-        $error = 'Неверный ответ CAPTCHA или время проверки истекло. Решите новый пример.';
+        $error = 'Incorrect CAPTCHA answer or verification has expired. Please solve the new challenge.';
 
     } else {
 
         /**
-         * Поиск пользователя по email.
+         * Find the user by email.
          *
-         * SELECT получает из таблицы users:
-         * - id — идентификатор пользователя;
-         * - password_hash — сохранённый хеш пароля.
+         * SELECT retrieves the following fields from the users table:
+         * - id — the user identifier;
+         * - password_hash — the stored password hash.
          *
-         * LOWER(email) позволяет сравнивать email
-         * без учёта регистра.
+         * LOWER(email) allows case-insensitive
+         * email comparison.
          *
-         * prepare() создаёт подготовленный запрос,
-         * в котором ? является параметром.
+         * prepare() creates a prepared statement,
+         * where ? represents a parameter placeholder.
          */
         $query = db()->prepare(
             'SELECT id, password_hash
@@ -129,34 +129,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
 
         /**
-         * Выполнение SQL-запроса.
+         * Execute the SQL statement.
          *
-         * execute() передаёт значение email
-         * отдельно от текста SQL-команды.
+         * execute() passes the email value
+         * separately from the SQL statement text.
          */
         $query->execute([$email]);
 
         /**
-         * Получение результата запроса.
+         * Retrieve the query result.
          *
-         * fetch() возвращает одну запись
-         * пользователя или false, если
-         * подходящий пользователь не найден.
+         * fetch() returns a single user record
+         * or false if no matching user is found.
          */
         $user = $query->fetch();
 
         /**
-         * Проверка учётных данных.
+         * Verify user credentials.
          *
-         * !$user проверяет существование пользователя.
+         * !$user checks whether the user exists.
          *
-         * password_verify() проверяет соответствие
-         * введённого пароля сохранённому хешу.
+         * password_verify() checks whether
+         * the entered password matches the stored hash.
          *
-         * Исходный пароль в PostgreSQL не хранится.
+         * The original password is not stored in PostgreSQL.
          *
-         * Сообщение об ошибке одинаковое для
-         * неизвестного email и неверного пароля.
+         * The error message is identical for
+         * an unknown email and an incorrect password.
          */
         if (
             !$user ||
@@ -166,44 +165,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             )
         ) {
 
-            $error = 'Неверный email или пароль.';
+            $error = 'Incorrect email or password.';
 
         } else {
 
             /**
-             * Успешная авторизация.
+             * Successful authentication.
              *
-             * login_user() сохраняет идентификатор
-             * пользователя в PHP-сессии.
+             * login_user() stores the user identifier
+             * in the PHP session.
              */
             login_user((int)$user['id']);
 
-            // Переход в личный кабинет.
+            // Redirect to the user dashboard.
             redirect('/dashboard.php');
         }
     }
 }
 
-// Формирование верхней части HTML-страницы.
-page_header('Вход');
+// Generate the HTML page header.
+page_header('Sign In');
 ?>
 
-<!-- Основной блок страницы авторизации. -->
+<!-- Main section of the login page. -->
 <section class="auth-layout">
 
- <!-- Информационная часть страницы. -->
+ <!-- Informational section of the page. -->
  <div class="auth-panel">
   <div class="eyebrow">WELCOME BACK</div>
-  <h1>С возвращением</h1>
-  <p>Войди, чтобы просматривать счета и историю учебных операций.</p>
+  <h1>Welcome back</h1>
+  <p>Sign in to view your accounts and simulated transaction history.</p>
  </div>
 
- <!-- Форма входа пользователя. -->
+ <!-- User login form. -->
  <div class="panel auth-form">
 
-  <h2>Вход в NeoBank</h2>
+  <h2>Sign in to NeoBank</h2>
 
-  <!-- Вывод ошибки, полученной от PHP-обработчика. -->
+  <!-- Display the error returned by the PHP handler. -->
   <?php if ($error): ?>
    <p class="error" role="alert">
     <?= e($error) ?>
@@ -211,23 +210,23 @@ page_header('Вход');
   <?php endif; ?>
 
   <!--
-   Форма авторизации.
+   Login form.
 
-   method="post" — отправка данных методом POST.
-   action="/login.php" — адрес обработчика.
+   method="post" — submits data using the POST method.
+   action="/login.php" — specifies the handler address.
 
-   Данные формы поступают в PHP через $_POST.
+   Form data is passed to PHP through $_POST.
   -->
   <form method="post" action="/login.php">
 
-   <!-- Скрытое поле с CSRF-токеном. -->
+   <!-- Hidden field containing the CSRF token. -->
    <?= csrf_field() ?>
 
    <!--
-    Поле электронной почты.
+    Email field.
 
-    Атрибуты type, maxlength и required
-    задают ограничения на стороне браузера.
+    The type, maxlength and required attributes
+    define browser-side validation constraints.
    -->
    <label>Email
     <input
@@ -241,13 +240,13 @@ page_header('Вход');
    </label>
 
    <!--
-    Поле пароля.
+    Password field.
 
-    type="password" скрывает символы при вводе.
-    Значение пароля не возвращается в HTML
-    при повторном отображении формы.
+    type="password" hides characters during input.
+    The password value is not returned to the HTML
+    when the form is displayed again.
    -->
-   <label>Пароль
+   <label>Password
     <input
         type="password"
         name="password"
@@ -257,30 +256,30 @@ page_header('Вход');
    </label>
 
    <!--
-    Формирование математической CAPTCHA.
+    Generate a mathematical CAPTCHA.
 
-    captcha_field() отображает задание
-    и поле для ответа пользователя.
+    captcha_field() displays the challenge
+    and an input field for the user's answer.
    -->
    <?= captcha_field('login') ?>
 
-   <!-- Отправка данных для серверной проверки. -->
+   <!-- Submit data for server-side verification. -->
    <button type="submit" class="button wide">
-    Войти
+    Sign In
    </button>
 
   </form>
 
-  <!-- Ссылка на страницу регистрации. -->
+  <!-- Link to the registration page. -->
   <p class="helper">
-   Нет аккаунта?
-   <a href="/register.php">Зарегистрироваться</a>
+   Don't have an account?
+   <a href="/register.php">Create an account</a>
   </p>
 
  </div>
 </section>
 
 <?php
-// Формирование нижней части HTML-страницы.
+// Generate the HTML page footer.
 page_footer();
 ?>

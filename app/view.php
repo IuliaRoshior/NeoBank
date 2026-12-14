@@ -2,10 +2,10 @@
 declare(strict_types=1);
 
 /**
- * Выводит общий заголовок, меню и открывающую разметку страницы.
+ * Renders the common header, navigation menu and opening page markup.
  *
- * @param string $title Заголовок страницы.
- * @param array<string,mixed>|null $user Текущий пользователь (если есть).
+ * @param string $title Page title.
+ * @param array<string,mixed>|null $user Current user (if available).
  * @return void
  */
 function page_header(string $title, ?array $user = null): void
@@ -16,7 +16,7 @@ function page_header(string $title, ?array $user = null): void
     $flashMessage = pull_flash();
     echo <<<HTML
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -28,22 +28,22 @@ function page_header(string $title, ?array $user = null): void
   <header class="topbar">
     <div class="shell topbar-inner">
       <a class="brand" href="/index.php">neo<span>bank.</span></a>
-      <nav class="nav" aria-label="Главное меню">
+      <nav class="nav" aria-label="Main navigation">
 HTML;
     if ($user) {
-        echo '<a href="/dashboard.php">Главная</a>';
-        echo '<a href="/operation.php">Новая операция</a>';
-        echo '<a href="/history.php">История</a>';
+        echo '<a href="/dashboard.php">Dashboard</a>';
+        echo '<a href="/operation.php">New Transaction</a>';
+        echo '<a href="/history.php">History</a>';
         if ($isAdmin) {
-            echo '<a href="/admin.php">Админ-панель</a>';
+            echo '<a href="/admin.php">Admin Panel</a>';
         }
         echo '<span class="nav-name">' . $name . '</span>';
         echo '<form class="nav-logout" action="/logout.php" method="post">'
-            . csrf_field() . '<button class="text-button" type="submit">Выйти</button></form>';
+            . csrf_field() . '<button class="text-button" type="submit">Sign Out</button></form>';
     } else {
-        echo '<a href="/index.php">О проекте</a>';
-        echo '<a href="/login.php">Войти</a>';
-        echo '<a class="pill-link" href="/register.php">Регистрация</a>';
+        echo '<a href="/index.php">About</a>';
+        echo '<a href="/login.php">Sign In</a>';
+        echo '<a class="pill-link" href="/register.php">Sign Up</a>';
     }
     echo '</nav></div></header><main class="shell content">';
     if ($flashMessage !== null) {
@@ -52,7 +52,7 @@ HTML;
 }
 
 /**
- * Закрывает общую разметку страницы.
+ * Closes the common page markup.
  *
  * @return void
  */

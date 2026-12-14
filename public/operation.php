@@ -2,75 +2,75 @@
 declare(strict_types=1);
 
 /**
- * NeoBank — создание финансовой операции.
+ * NeoBank — financial transaction creation.
  *
- * Файл: public/operation.php
+ * File: public/operation.php
  *
- * Назначение:
- * Отображение формы создания финансовой операции
- * и обработка данных, отправленных пользователем.
+ * Purpose:
+ * Displays the financial transaction creation form
+ * and processes the data submitted by the user.
  *
- * Поддерживаемые операции:
- * - INCOME   — поступление средств;
- * - EXPENSE  — расход средств;
- * - TRANSFER — перевод между счетами.
+ * Supported transactions:
+ * - INCOME   — incoming funds;
+ * - EXPENSE  — outgoing funds;
+ * - TRANSFER — transfer between accounts.
  *
- * Основные этапы:
- * 1. Проверка авторизации пользователя.
- * 2. Получение счетов и категорий из PostgreSQL.
- * 3. Получение данных формы методом POST.
- * 4. Проверка CSRF-токена.
- * 5. Передача данных функции create_transaction().
- * 6. Обработка результата или исключения.
- * 7. Отображение формы и сообщений об ошибках.
+ * Main stages:
+ * 1. Verify user authentication.
+ * 2. Retrieve accounts and categories from PostgreSQL.
+ * 3. Retrieve form data using the POST method.
+ * 4. Verify the CSRF token.
+ * 5. Pass data to the create_transaction() function.
+ * 6. Handle the result or exception.
+ * 7. Display the form and error messages.
  *
- * Серверная проверка финансовых данных выполняется
- * в функции create_transaction() из app/finance.php.
+ * Server-side financial data validation is performed
+ * by the create_transaction() function in app/finance.php.
  */
 
-// Подключение основных модулей приложения.
+// Include the core application modules.
 require dirname(__DIR__) . '/app/bootstrap.php';
 
 /**
- * Проверка авторизации.
+ * Verify user authentication.
  *
- * require_login() разрешает доступ только
- * авторизованным пользователям и возвращает
- * данные текущего пользователя.
+ * require_login() grants access only to
+ * authenticated users and returns
+ * the current user's data.
  */
 $user = require_login();
 
 /**
- * Получение банковских счетов пользователя.
+ * Retrieve the user's bank accounts.
  *
- * Идентификатор пользователя преобразуется в int.
- * Функция user_accounts() возвращает счета
- * и рассчитанные остатки средств.
+ * The user identifier is converted to an integer.
+ * The user_accounts() function returns accounts
+ * and their calculated balances.
  */
 $accounts = user_accounts((int)$user['id']);
 
 /**
- * Получение категорий финансовых операций.
+ * Retrieve financial transaction categories.
  *
- * SELECT извлекает идентификаторы и названия
- * категорий из PostgreSQL.
+ * SELECT retrieves category identifiers
+ * and names from PostgreSQL.
  *
- * fetchAll() возвращает строки результата
- * для формирования выпадающего списка.
+ * fetchAll() returns the result rows
+ * used to populate the dropdown list.
  */
 $categories = db()->query(
     'SELECT id, name FROM categories ORDER BY name'
 )->fetchAll();
 
-// Переменная для сообщения об ошибке.
+// Variable for storing the error message.
 $error = null;
 
 /**
- * Начальные значения полей формы.
+ * Initial form field values.
  *
- * Массив $old используется для заполнения формы.
- * После ошибки ранее введённые пользователем
- * значения сохраняются на странице.
+ * The $old array is used to populate the form.
+ * If an error occurs, previously entered user
+ * values are preserved on the page.
  */
 $old = [
     'transaction_type' => 'EXPENSE',
@@ -84,25 +84,25 @@ $old = [
 ];
 
 /**
- * Обработка HTTP POST-запроса.
+ * Process the HTTP POST request.
  *
- * Код выполняется после отправки формы
- * пользователем методом POST.
+ * The code is executed after the user
+ * submits the form using the POST method.
  */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    // Серверная проверка CSRF-токена.
+    // Server-side CSRF token verification.
     verify_post();
 
     /**
-     * Получение значений отправленных полей.
+     * Retrieve the submitted field values.
      *
-     * array_keys($old) возвращает имена полей.
-     * foreach последовательно обрабатывает их.
+     * array_keys($old) returns the field names.
+     * foreach processes them sequentially.
      *
-     * is_string() проверяет тип полученного значения.
-     * Если значение отсутствует или не является
-     * строкой, используется пустая строка.
+     * is_string() checks the type of the received value.
+     * If the value is missing or is not a string,
+     * an empty string is used.
      */
     foreach (array_keys($old) as $name) {
         $old[$name] = is_string($_POST[$name] ?? null)
@@ -113,109 +113,110 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
 
         /**
-         * Создание финансовой операции.
+         * Create a financial transaction.
          *
-         * create_transaction() получает:
-         * - идентификатор текущего пользователя;
-         * - массив данных финансовой операции.
+         * create_transaction() receives:
+         * - the current user's identifier;
+         * - an array containing financial transaction data.
          *
-         * Функция проверяет корректность данных,
-         * права пользователя на выбранный счёт,
-         * допустимость операции и наличие средств.
+         * The function validates the data,
+         * verifies the user's access to the selected account,
+         * checks whether the transaction is allowed
+         * and ensures sufficient funds are available.
          *
-         * После успешных проверок создаётся
-         * соответствующая запись в PostgreSQL.
+         * After successful validation, a corresponding
+         * record is created in PostgreSQL.
          */
         create_transaction((int)$user['id'], $old);
 
-        // Сообщение об успешном сохранении операции.
-        flash('Операция успешно сохранена.');
+        // Notification of successful transaction creation.
+        flash('Transaction saved successfully.');
 
         /**
-         * Перенаправление в личный кабинет.
+         * Redirect to the user dashboard.
          *
-         * После успешного POST-запроса пользователь
-         * возвращается на dashboard.php.
+         * After a successful POST request, the user
+         * is redirected to dashboard.php.
          */
         redirect('/dashboard.php');
 
     /**
-     * Обработка ошибок предметной области.
+     * Handle domain-specific errors.
      *
-     * DomainException возникает, если операция
-     * нарушает установленные правила:
-     * например, некорректная сумма или
-     * недостаточный остаток средств.
+     * DomainException occurs when a transaction
+     * violates established business rules:
+     * for example, an invalid amount or
+     * insufficient available funds.
      */
     } catch (DomainException $exception) {
 
         $error = $exception->getMessage();
 
     /**
-     * Обработка ошибок базы данных.
+     * Handle database errors.
      *
-     * PDOException возникает при ошибке
-     * взаимодействия с PostgreSQL.
+     * PDOException occurs when an error
+     * arises during interaction with PostgreSQL.
      *
-     * Подробности записываются в журнал сервера.
-     * Пользователю показывается общее сообщение
-     * без раскрытия внутренних деталей системы.
+     * Technical details are recorded in the server log.
+     * A generic message is displayed to the user
+     * without exposing internal system details.
      */
     } catch (PDOException $exception) {
 
         error_log($exception->getMessage());
 
-        $error = 'Не удалось сохранить операцию. Повторите попытку.';
+        $error = 'Unable to save the transaction. Please try again.';
     }
 }
 
-// Формирование верхней части HTML-страницы.
-page_header('Новая операция', $user);
+// Generate the HTML page header.
+page_header('New Transaction', $user);
 ?>
 
-<!-- Заголовок страницы создания операции. -->
+<!-- Transaction creation page heading. -->
 <div class="page-heading">
  <div>
   <div class="eyebrow">NEW TRANSACTION</div>
-  <h1>Новая операция</h1>
-  <p>Вводи только учебные суммы. Все поля проверяются в браузере и на сервере.</p>
+  <h1>New Transaction</h1>
+  <p>Enter simulated amounts only. All fields are validated in the browser and on the server.</p>
  </div>
 </div>
 
 <div class="form-panel panel">
 
-<!-- Вывод сообщения о серверной ошибке. -->
+<!-- Display the server-side error message. -->
 <?php if ($error): ?>
  <p class="error" role="alert"><?= e($error) ?></p>
 <?php endif; ?>
 
 <!--
- Форма финансовой операции.
+ Financial transaction form.
 
- method="post" — отправка данных HTTP-методом POST.
- action="/operation.php" — адрес PHP-обработчика.
+ method="post" — submits data using the HTTP POST method.
+ action="/operation.php" — specifies the PHP handler address.
 
- data-transaction-form используется клиентским
- JavaScript для управления поведением формы.
+ data-transaction-form is used by client-side
+ JavaScript to control the form's behavior.
 -->
 <form method="post" action="/operation.php" data-transaction-form>
 
- <!-- Добавление скрытого CSRF-токена. -->
+ <!-- Add the hidden CSRF token. -->
  <?= csrf_field() ?>
 
  <div class="form-grid">
 
-  <!-- Выбор типа финансовой операции. -->
-  <label>Тип операции
+  <!-- Select the financial transaction type. -->
+  <label>Transaction Type
    <select name="transaction_type" required data-type-select>
 
     <?php
-    // Формирование вариантов INCOME, EXPENSE и TRANSFER.
+    // Generate the INCOME, EXPENSE and TRANSFER options.
     foreach (
         [
-            'INCOME' => 'Пополнение',
-            'EXPENSE' => 'Расход',
-            'TRANSFER' => 'Перевод'
+            'INCOME' => 'Deposit',
+            'EXPENSE' => 'Expense',
+            'TRANSFER' => 'Transfer'
         ] as $value => $label
     ):
     ?>
@@ -233,16 +234,16 @@ page_header('Новая операция', $user);
   </label>
 
   <!--
-   Выбор собственного банковского счёта.
+   Select the user's own bank account.
 
-   В список включаются только ACTIVE-счета.
-   Номер счёта и рассчитанный баланс отображаются
-   пользователю перед созданием операции.
+   Only ACTIVE accounts are included in the list.
+   The account number and calculated balance are
+   displayed before the user creates a transaction.
   -->
-  <label>Мой счёт
+  <label>My Account
    <select name="account_id" required>
 
-    <option value="">Выбери счёт</option>
+    <option value="">Select an account</option>
 
     <?php foreach ($accounts as $account):
         if ($account['status'] !== 'ACTIVE') continue;
@@ -262,14 +263,14 @@ page_header('Новая операция', $user);
   </label>
 
   <!--
-   Номер счёта получателя.
+   Recipient account number.
 
-   Поле предназначено для операции TRANSFER.
-   Его отображением управляет клиентский скрипт,
-   а корректность значения проверяется на сервере.
+   This field is intended for TRANSFER transactions.
+   Its visibility is controlled by the client-side script,
+   while the value is validated on the server.
   -->
   <label class="recipient-field">
-   Номер счёта получателя (только для перевода)
+   Recipient Account Number (transfers only)
 
    <input
        type="text"
@@ -282,15 +283,15 @@ page_header('Новая операция', $user);
   </label>
 
   <!--
-   Выбор категории операции.
+   Select the transaction category.
 
-   Список формируется по данным таблицы categories.
-   В запрос передаётся category_id, а не название.
+   The list is populated using data from the categories table.
+   The category_id is submitted instead of the category name.
   -->
-  <label>Категория
+  <label>Category
    <select name="category_id" required>
 
-    <option value="">Выбери категорию</option>
+    <option value="">Select a category</option>
 
     <?php foreach ($categories as $category): ?>
 
@@ -307,14 +308,14 @@ page_header('Новая операция', $user);
   </label>
 
   <!--
-   Сумма операции.
+   Transaction amount.
 
-   Атрибуты min, max и step задают ограничения
-   на стороне браузера.
-   Независимая серверная проверка выполняется
-   в create_transaction().
+   The min, max and step attributes define
+   browser-side validation constraints.
+   Independent server-side validation is performed
+   in create_transaction().
   -->
-  <label>Сумма (MDL)
+  <label>Amount (MDL)
    <input
        type="number"
        name="amount"
@@ -328,12 +329,13 @@ page_header('Новая операция', $user);
   </label>
 
   <!--
-   Дата финансовой операции.
+   Financial transaction date.
 
-   По умолчанию устанавливается текущая дата.
-   max ограничивает выбор будущей даты в браузере.
+   The current date is selected by default.
+   The max attribute prevents future dates
+   from being selected in the browser.
   -->
-  <label>Дата
+  <label>Date
    <input
        type="date"
        name="operation_date"
@@ -346,26 +348,26 @@ page_header('Новая операция', $user);
  </div>
 
  <!--
-  Необязательное описание операции.
+  Optional transaction description.
 
-  Допустимая длина — не более 255 символов.
-  e() экранирует специальные HTML-символы.
+  The maximum allowed length is 255 characters.
+  e() escapes special HTML characters.
  -->
- <label>Описание (необязательно)
+ <label>Description (optional)
   <textarea
       name="description"
       maxlength="255"
       rows="3"
-      placeholder="Например, оплата продуктов"
+      placeholder="For example, grocery payment"
   ><?= e($old['description']) ?></textarea>
  </label>
 
  <!--
-  Подтверждение выполнения операции.
+  Transaction confirmation.
 
-  Значение confirmed передаётся серверу.
-  Его проверка не должна зависеть только
-  от HTML-атрибута required.
+  The confirmed value is submitted to the server.
+  Its validation must not rely solely
+  on the HTML required attribute.
  -->
  <label class="check-row">
   <input
@@ -375,18 +377,18 @@ page_header('Новая операция', $user);
       required
       <?= $old['confirmed'] === '1' ? 'checked' : '' ?>
   >
-  Подтверждаю выполнение виртуальной операции.
+  I confirm this simulated transaction.
  </label>
 
- <!-- Отправка формы методом POST. -->
+ <!-- Submit the form using the POST method. -->
  <button type="submit" class="button">
-  Сохранить операцию
+  Save Transaction
  </button>
 
 </form>
 </div>
 
 <?php
-// Формирование нижней части HTML-страницы.
+// Generate the HTML page footer.
 page_footer();
 ?>

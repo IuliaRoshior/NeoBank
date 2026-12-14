@@ -2,11 +2,11 @@
 declare(strict_types=1);
 
 /**
- * Валидирует денежную сумму и переводит в целое число банов.
- * Поддерживается до 12 цифр до точки и до двух после неё.
+ * Validates a monetary amount and converts it to an integer number of bani.
+ * Supports up to 12 digits before the decimal point and two after it.
  *
- * @param string $input Десятичная сумма с точкой.
- * @return int|null Количество банов или null при некорректном вводе.
+ * @param string $input Decimal amount with a decimal point.
+ * @return int|null Amount in bani or null if the input is invalid.
  */
 function parse_money(string $input): ?int
 {
@@ -20,15 +20,15 @@ function parse_money(string $input): ?int
 }
 
 /**
- * Преобразует decimal из PostgreSQL в целое число банов.
+ * Converts a decimal value from PostgreSQL to an integer number of bani.
  *
- * @param string $amount Значение NUMERIC, возможно отрицательное.
- * @return int Сумма в банах.
+ * @param string $amount NUMERIC value, which may be negative.
+ * @return int Amount in bani.
  */
 function money_to_cents(string $amount): int
 {
     if (!preg_match('/^(-?)(\d+)(?:\.(\d{1,2}))?$/D', $amount, $parts)) {
-        throw new InvalidArgumentException('Некорректное значение денег в базе данных.');
+        throw new InvalidArgumentException('Invalid monetary value in the database.');
     }
     $whole = (int)$parts[2];
     $fraction = (int)str_pad($parts[3] ?? '', 2, '0');
@@ -37,10 +37,10 @@ function money_to_cents(string $amount): int
 }
 
 /**
- * Форматирует целое число банов в десятичную строку для PostgreSQL.
+ * Formats an integer number of bani as a decimal string for PostgreSQL.
  *
- * @param int $cents Неотрицательная сумма в банах.
- * @return string Денежная сумма, например 123.45.
+ * @param int $cents Non-negative amount in bani.
+ * @return string Monetary amount, for example 123.45.
  */
 function cents_to_decimal(int $cents): string
 {
@@ -48,10 +48,10 @@ function cents_to_decimal(int $cents): string
 }
 
 /**
- * Форматирует число для интерфейса (без преобразования через float).
+ * Formats a number for the user interface without explicitly converting it to float.
  *
- * @param int $cents Сумма в банах.
- * @return string Представление суммы в MDL.
+ * @param int $cents Amount in bani.
+ * @return string Formatted monetary amount in MDL.
  */
 function show_money(int $cents): string
 {
@@ -62,13 +62,13 @@ function show_money(int $cents): string
 }
 
 /**
- * Рассчитывает остаток счёта из истории движений денег.
- * Для расходных операций вызывающая функция должна заранее
- * заблокировать строку accounts через SELECT FOR UPDATE.
+ * Calculates the account balance from its transaction history.
+ * For outgoing transactions, the calling function must first
+ * lock the accounts row using SELECT FOR UPDATE.
  *
- * @param PDO $pdo Активное подключение PostgreSQL.
- * @param int $accountId Идентификатор счёта.
- * @return int Баланс в банах.
+ * @param PDO $pdo Active PostgreSQL connection.
+ * @param int $accountId Account identifier.
+ * @return int Balance in bani.
  */
 function account_balance(PDO $pdo, int $accountId): int
 {
@@ -82,10 +82,10 @@ function account_balance(PDO $pdo, int $accountId): int
 }
 
 /**
- * Возвращает банковские счета пользователя вместе с балансами.
+ * Returns the user's bank accounts together with their balances.
  *
- * @param int $userId Идентификатор владельца.
- * @return array<int,array<string,mixed>> Счета с добавленным balance_cents.
+ * @param int $userId Account owner identifier.
+ * @return array<int,array<string,mixed>> Accounts with the added balance_cents field.
  */
 function user_accounts(int $userId): array
 {
@@ -101,14 +101,14 @@ function user_accounts(int $userId): array
 }
 
 /**
- * Создаёт демонстрационную финансовую операцию с проверкой баланса.
- * Сначала блокируются все затрагиваемые счета, затем проверяется
- * доступ и остаток, и только после этого вставляется операция.
+ * Creates a simulated financial transaction with balance verification.
+ * First, all affected accounts are locked, then access rights
+ * and available funds are checked before the transaction is inserted.
  *
- * @param int $userId Автор операции.
- * @param array<string,string> $fields Проверенные параметры формы.
+ * @param int $userId Identifier of the user initiating the transaction.
+ * @param array<string,string> $fields Validated form parameters.
  * @return void
- * @throws DomainException При нарушении правил операции.
+ * @throws DomainException If transaction rules are violated.
  */
 function create_transaction(int $userId, array $fields): void
 {
@@ -120,26 +120,26 @@ function create_transaction(int $userId, array $fields): void
     if (!in_array($type, ['INCOME', 'EXPENSE', 'TRANSFER'], true)
         || $ownId === false || $ownId <= 0
         || $categoryId === false || $categoryId <= 0 || $amount === null) {
-        throw new DomainException('Проверьте тип операции, счёт, категорию и сумму.');
+        throw new DomainException('Please check the transaction type, account, category and amount.');
     }
     $date = DateTimeImmutable::createFromFormat('!Y-m-d', $fields['operation_date']);
     if (!$date || $date->format('Y-m-d') !== $fields['operation_date']) {
-        throw new DomainException('Укажите корректную дату операции.');
+        throw new DomainException('Please enter a valid transaction date.');
     }
     if ($date > new DateTimeImmutable('today')) {
-        throw new DomainException('Дата операции не может быть в будущем.');
+        throw new DomainException('The transaction date cannot be in the future.');
     }
     $description = trim($fields['description']);
     if (text_length($description) > 255) {
-        throw new DomainException('Описание должно содержать не более 255 символов.');
+        throw new DomainException('The description must not exceed 255 characters.');
     }
     if ($fields['confirmed'] !== '1') {
-        throw new DomainException('Необходимо подтвердить операцию.');
+        throw new DomainException('You must confirm the transaction.');
     }
 
     try {
         $pdo->beginTransaction();
-        // Данные получателя разыскиваются до блокировок; затем перечитываются под FOR UPDATE.
+        // Recipient data is retrieved before locking and then re-read under FOR UPDATE.
         $recipientId = null;
         if ($type === 'TRANSFER') {
             $recipientNumber = trim($fields['recipient_number']);
@@ -147,7 +147,7 @@ function create_transaction(int $userId, array $fields): void
             $findRecipient->execute([$recipientNumber]);
             $recipientId = $findRecipient->fetchColumn();
             if ($recipientId === false || (int)$recipientId === (int)$ownId) {
-                throw new DomainException('Укажите существующий счёт другого получателя.');
+                throw new DomainException('Please specify an existing recipient account different from the source account.');
             }
         }
 
@@ -166,21 +166,21 @@ function create_transaction(int $userId, array $fields): void
             $locked[(int)$row['id']] = $row;
         }
         if (!isset($locked[(int)$ownId]) || (int)$locked[(int)$ownId]['user_id'] !== $userId) {
-            throw new DomainException('Этот счёт вам не принадлежит.');
+            throw new DomainException('This account does not belong to you.');
         }
         foreach ($lockIds as $id) {
             if (!isset($locked[$id]) || $locked[$id]['status'] !== 'ACTIVE') {
-                throw new DomainException('Для операции все счета должны быть активны.');
+                throw new DomainException('All accounts involved in the transaction must be active.');
             }
         }
         $category = $pdo->prepare('SELECT id FROM categories WHERE id = ?');
         $category->execute([$categoryId]);
         if (!$category->fetchColumn()) {
-            throw new DomainException('Выберите существующую категорию.');
+            throw new DomainException('Please select an existing category.');
         }
 
         if ($type !== 'INCOME' && account_balance($pdo, (int)$ownId) < $amount) {
-            throw new DomainException('Недостаточно средств на счёте.');
+            throw new DomainException('Insufficient funds in the account.');
         }
         $from = $type === 'INCOME' ? null : (int)$ownId;
         $to = $type === 'EXPENSE' ? null : ($type === 'TRANSFER' ? (int)$recipientId : (int)$ownId);

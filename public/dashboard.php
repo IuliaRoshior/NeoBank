@@ -2,92 +2,92 @@
 declare(strict_types=1);
 
 /**
- * NeoBank — личный кабинет пользователя.
+ * NeoBank — user dashboard.
  *
- * Файл: public/dashboard.php
+ * File: public/dashboard.php
  *
- * Назначение:
- * Отображение финансовой информации авторизованного
- * пользователя: банковских счетов, общего баланса
- * и последних восьми операций.
+ * Purpose:
+ * Displays financial information for an authenticated
+ * user: bank accounts, total balance,
+ * and the eight most recent transactions.
  *
- * Основные действия:
- * 1. Проверка авторизации пользователя.
- * 2. Получение принадлежащих ему счетов.
- * 3. Расчёт суммарного баланса.
- * 4. Получение последних операций из PostgreSQL.
- * 5. Определение направления каждой операции.
- * 6. Отображение финансовых данных в HTML.
+ * Main operations:
+ * 1. Verify user authentication.
+ * 2. Retrieve the user's bank accounts.
+ * 3. Calculate the total balance.
+ * 4. Retrieve recent transactions from PostgreSQL.
+ * 5. Determine the direction of each transaction.
+ * 6. Display financial data in HTML.
  *
- * Безопасность:
- * - доступ только после авторизации;
- * - фильтрация операций по ID пользователя;
- * - параметризованный SQL-запрос через PDO;
- * - экранирование данных перед выводом в HTML.
+ * Security:
+ * - access restricted to authenticated users;
+ * - transactions filtered by user ID;
+ * - parameterized SQL query using PDO;
+ * - data escaping before HTML output.
  */
 
-// Подключение основных функций приложения.
+// Include the core application functions.
 require dirname(__DIR__) . '/app/bootstrap.php';
 
 /**
- * Проверка авторизации пользователя.
+ * Verify user authentication.
  *
- * require_login() разрешает доступ к личному
- * кабинету только авторизованным пользователям.
+ * require_login() grants access to the dashboard
+ * only to authenticated users.
  *
- * Возвращает данные текущего пользователя,
- * включая его идентификатор и имя.
+ * Returns the current user's data,
+ * including their identifier and name.
  */
 $user = require_login();
 
 /**
- * Получение банковских счетов пользователя.
+ * Retrieve the user's bank accounts.
  *
- * user_accounts() получает ID пользователя
- * и возвращает его счета с рассчитанными балансами.
+ * user_accounts() receives the user ID
+ * and returns their accounts with calculated balances.
  */
 $accounts = user_accounts((int)$user['id']);
 
 /**
- * Расчёт общего баланса пользователя.
+ * Calculate the user's total balance.
  *
- * array_column() извлекает из массива счетов
- * все значения поля balance_cents.
+ * array_column() extracts all balance_cents
+ * field values from the accounts array.
  *
- * array_sum() суммирует полученные значения.
+ * array_sum() adds the retrieved values together.
  *
- * Баланс рассчитывается в минимальных денежных
- * единицах — банах, чтобы избежать ошибок
- * вычислений с числами с плавающей точкой.
+ * The balance is calculated in minor currency
+ * units — bani — to avoid floating-point
+ * calculation errors.
  */
 $totalCents = array_sum(
     array_column($accounts, 'balance_cents')
 );
 
 /**
- * Подготовка SQL-запроса последних операций.
+ * Prepare the SQL query for recent transactions.
  *
- * Из таблицы transactions выбираются:
- * - идентификатор операции;
- * - дата и тип операции;
- * - сумма и описание;
- * - номера счетов отправителя и получателя;
- * - идентификаторы владельцев счетов;
- * - название категории.
+ * The following fields are selected from the transactions table:
+ * - transaction identifier;
+ * - transaction date and type;
+ * - amount and description;
+ * - sender and recipient account numbers;
+ * - account owner identifiers;
+ * - category name.
  *
- * Для объединения таблиц используются JOIN.
+ * JOIN operations are used to combine tables.
  *
- * LEFT JOIN позволяет получить операции,
- * даже если один из счетов не указан.
+ * LEFT JOIN allows transactions to be retrieved
+ * even if one of the accounts is not specified.
  *
- * JOIN categories добавляет название категории.
+ * JOIN categories adds the category name.
  *
- * WHERE ограничивает выборку операциями,
- * в которых пользователь является отправителем
- * или получателем.
+ * WHERE restricts the results to transactions
+ * in which the user is either the sender
+ * or the recipient.
  *
- * ORDER BY сортирует операции от новых к старым.
- * LIMIT 8 ограничивает количество записей.
+ * ORDER BY sorts transactions from newest to oldest.
+ * LIMIT 8 restricts the number of records.
  */
 $recent = db()->prepare(
     'SELECT t.id, t.operation_date, t.transaction_type, t.amount, t.description,
@@ -102,12 +102,13 @@ $recent = db()->prepare(
 );
 
 /**
- * Выполнение подготовленного SQL-запроса.
+ * Execute the prepared SQL query.
  *
- * Оба параметра получают ID текущего пользователя.
+ * Both parameters receive the current user's ID.
  *
- * Первый параметр проверяет отправителя,
- * второй — получателя финансовой операции.
+ * The first parameter checks the sender,
+ * while the second checks the recipient
+ * of the financial transaction.
  */
 $recent->execute([
     $user['id'],
@@ -115,68 +116,68 @@ $recent->execute([
 ]);
 
 /**
- * Получение результатов SQL-запроса.
+ * Retrieve the SQL query results.
  *
- * fetchAll() возвращает массив строк
- * с информацией о последних операциях.
+ * fetchAll() returns an array of rows
+ * containing information about recent transactions.
  */
 $transactions = $recent->fetchAll();
 
-// Формирование верхней части личного кабинета.
-page_header('Личный кабинет', $user);
+// Generate the dashboard header.
+page_header('Dashboard', $user);
 ?>
 
-<!-- Заголовок личного кабинета. -->
+<!-- Dashboard heading. -->
 <div class="page-heading">
   <div>
     <div class="eyebrow">OVERVIEW</div>
 
-    <!-- e() экранирует имя пользователя для безопасного вывода. -->
-    <h1>Привет, <?= e($user['full_name']) ?></h1>
+    <!-- e() escapes the user's name for safe output. -->
+    <h1>Hello, <?= e($user['full_name']) ?></h1>
 
-    <p>Вот что происходит с твоими виртуальными счетами.</p>
+    <p>Here's what's happening with your virtual accounts.</p>
   </div>
 
-  <!-- Ссылка на форму создания финансовой операции. -->
-  <a class="button" href="/operation.php">+ Новая операция</a>
+  <!-- Link to the financial transaction creation form. -->
+  <a class="button" href="/operation.php">+ New Transaction</a>
 </div>
 
 <div class="dashboard-grid">
 
-  <!-- Панель общего баланса пользователя. -->
+  <!-- User's total balance panel. -->
   <section class="balance-panel">
 
-    <span>Общий баланс</span>
+    <span>Total Balance</span>
 
     <!--
-     show_money() форматирует сумму для отображения.
-     Значение передаётся в минимальных денежных единицах.
+     show_money() formats the amount for display.
+     The value is passed in minor currency units.
     -->
     <h2><?= e(show_money((int)$totalCents)) ?></h2>
 
-    <p>Все активные и заблокированные счета · учебная валюта</p>
+    <p>All active and blocked accounts · simulated currency</p>
 
     <div class="balance-decoration"></div>
   </section>
 
-  <!-- Список банковских счетов пользователя. -->
+  <!-- List of the user's bank accounts. -->
   <section class="panel">
 
-    <h2>Мои счета</h2>
+    <h2>My Accounts</h2>
 
-    <!-- Сообщение при отсутствии банковских счетов. -->
+    <!-- Message displayed when no bank accounts exist. -->
     <?php if (!$accounts): ?>
-      <p>Пока нет открытых счетов.</p>
+      <p>No accounts have been opened yet.</p>
     <?php endif; ?>
 
     <!--
-     foreach перебирает счета текущего пользователя.
+     foreach iterates through the current user's accounts.
 
-     Для каждого счёта отображаются:
-     - номер;
-     - статус;
-     - валюта;
-     - текущий баланс.
+     The following information is displayed for each account:
+     - account number;
+     - status;
+     - currency;
+     - current balance.
     -->
     <?php foreach ($accounts as $account): ?>
 
@@ -203,15 +204,15 @@ page_header('Личный кабинет', $user);
   </section>
 </div>
 
-<!-- Таблица последних финансовых операций. -->
+<!-- Table of recent financial transactions. -->
 <section class="panel section">
 
   <div class="section-title">
 
-    <h2>Последние операции</h2>
+    <h2>Recent Transactions</h2>
 
-    <!-- Переход к полной истории операций. -->
-    <a href="/history.php">Вся история →</a>
+    <!-- Link to the complete transaction history. -->
+    <a href="/history.php">View All Transactions →</a>
 
   </div>
 
@@ -220,11 +221,11 @@ page_header('Личный кабинет', $user);
 
       <thead>
         <tr>
-          <th>Дата</th>
-          <th>Тип</th>
-          <th>Категория</th>
-          <th>Описание</th>
-          <th>Сумма</th>
+          <th>Date</th>
+          <th>Type</th>
+          <th>Category</th>
+          <th>Description</th>
+          <th>Amount</th>
         </tr>
       </thead>
 
@@ -232,48 +233,48 @@ page_header('Личный кабинет', $user);
 
       <?php
       /**
-       * Обработка полученных финансовых операций.
+       * Process the retrieved financial transactions.
        *
-       * Для каждой операции определяется,
-       * является ли пользователь отправителем
-       * или получателем средств.
+       * For each transaction, determine whether
+       * the user is the sender or the recipient
+       * of the funds.
        */
       foreach ($transactions as $transaction):
 
           /**
-           * Проверка исходящего направления.
+           * Check the outgoing transaction direction.
            *
-           * $outgoing = true, если пользователь
-           * является владельцем счёта отправителя.
+           * $outgoing = true if the user
+           * owns the sender's account.
            */
           $outgoing =
               $transaction['source_user'] !== null &&
               (int)$transaction['source_user'] === (int)$user['id'];
 
           /**
-           * Проверка входящего направления.
+           * Check the incoming transaction direction.
            *
-           * $incoming = true, если пользователь
-           * является владельцем счёта получателя.
+           * $incoming = true if the user
+           * owns the recipient's account.
            */
           $incoming =
               $transaction['target_user'] !== null &&
               (int)$transaction['target_user'] === (int)$user['id'];
 
           /**
-           * Выбор знака отображаемой операции.
+           * Determine the displayed transaction sign.
            *
-           * −  — исходящая операция;
-           * +  — входящая операция;
-           * ↔  — операция между собственными счетами
-           *      или случай без однозначного направления.
+           * −  — outgoing transaction;
+           * +  — incoming transaction;
+           * ↔  — transaction between the user's own accounts
+           *      or a transaction without a clear direction.
            */
           $sign = $outgoing && !$incoming
               ? '−'
               : ($incoming && !$outgoing ? '+' : '↔');
       ?>
 
-        <!-- Строка таблицы с данными операции. -->
+        <!-- Table row containing transaction data. -->
         <tr>
 
           <td><?= e($transaction['operation_date']) ?></td>
@@ -301,10 +302,10 @@ page_header('Личный кабинет', $user);
 
       <?php endforeach; ?>
 
-      <!-- Сообщение, если пользователь не имеет операций. -->
+      <!-- Message displayed when the user has no transactions. -->
       <?php if (!$transactions): ?>
         <tr>
-          <td colspan="5">Операций пока нет.</td>
+          <td colspan="5">No transactions yet.</td>
         </tr>
       <?php endif; ?>
 
@@ -314,6 +315,6 @@ page_header('Личный кабинет', $user);
 </section>
 
 <?php
-// Формирование нижней части HTML-страницы.
+// Generate the HTML page footer.
 page_footer();
 ?>

@@ -2,58 +2,58 @@
 declare(strict_types=1);
 
 /**
- * NeoBank — главная страница веб-приложения.
+ * NeoBank — main page of the web application.
  *
- * Файл: public/index.php
+ * File: public/index.php
  *
- * Назначение:
- * Отображает общую информацию о NeoBank,
- * статистику виртуальных счетов и операций,
- * а также категории финансовых операций.
+ * Purpose:
+ * Displays general information about NeoBank,
+ * statistics of virtual accounts and transactions,
+ * as well as financial transaction categories.
  *
- * Данные загружаются непосредственно из PostgreSQL
- * при каждом открытии страницы.
+ * Data is loaded directly from PostgreSQL
+ * every time the page is opened.
  *
- * Страница доступна всем посетителям,
- * включая неавторизованных пользователей.
+ * The page is accessible to all visitors,
+ * including unauthenticated users.
  */
 
-// Подключение основных функций и конфигурации приложения.
+// Include the core application functions and configuration.
 require dirname(__DIR__) . '/app/bootstrap.php';
 
 /**
- * Получение количества виртуальных счетов.
+ * Retrieve the number of virtual accounts.
  *
- * SELECT COUNT(*) подсчитывает записи в таблице accounts.
- * db() возвращает соединение PDO с PostgreSQL.
- * query() выполняет SQL-запрос.
- * fetchColumn() возвращает значение первого столбца.
+ * SELECT COUNT(*) counts records in the accounts table.
+ * db() returns a PDO connection to PostgreSQL.
+ * query() executes the SQL query.
+ * fetchColumn() returns the value of the first column.
  *
- * Результат преобразуется в целое число (int).
+ * The result is converted to an integer (int).
  */
 $accountsCount = (int)db()->query(
     'SELECT COUNT(*) FROM accounts'
 )->fetchColumn();
 
 /**
- * Получение общего количества финансовых операций.
+ * Retrieve the total number of financial transactions.
  *
- * COUNT(*) подсчитывает строки таблицы transactions.
- * Значение выводится в статистике главной страницы.
+ * COUNT(*) counts rows in the transactions table.
+ * The value is displayed in the main page statistics.
  */
 $operationsCount = (int)db()->query(
     'SELECT COUNT(*) FROM transactions'
 )->fetchColumn();
 
 /**
- * Получение списка категорий операций.
+ * Retrieve the list of transaction categories.
  *
- * SELECT выбирает название и описание категории.
- * FROM указывает таблицу categories.
- * ORDER BY name сортирует категории по названию.
- * LIMIT 5 ограничивает количество результатов.
+ * SELECT retrieves the category name and description.
+ * FROM specifies the categories table.
+ * ORDER BY name sorts categories by name.
+ * LIMIT 5 restricts the number of results.
  *
- * fetchAll() возвращает массив строк.
+ * fetchAll() returns an array of rows.
  */
 $categories = db()->query(
     'SELECT name, description
@@ -63,34 +63,34 @@ $categories = db()->query(
 )->fetchAll();
 
 /**
- * Формирование верхней части страницы.
+ * Generate the upper part of the page.
  *
- * page_header() отображает общий заголовок сайта.
- * current_user() передаёт данные текущего пользователя
- * или null, если посетитель не авторизован.
+ * page_header() displays the common website header.
+ * current_user() provides the current user's data
+ * or null if the visitor is not authenticated.
  */
-page_header('Добро пожаловать', current_user());
+page_header('Welcome', current_user());
 ?>
 
-<!-- Главный информационный блок приложения. -->
+<!-- Main informational section of the application. -->
 <section class="hero">
 
   <div class="hero-text">
     <div class="eyebrow">BANKING, MADE SIMPLE</div>
 
-    <h1>Финансы под<br><em>твоим контролем.</em></h1>
+    <h1>Your finances,<br><em>under your control.</em></h1>
 
-    <p>Создавай виртуальные счета, отслеживай операции и переводи учебные средства. Никаких реальных платежей.</p>
+    <p>Create virtual accounts, track transactions and transfer simulated funds. No real payments involved.</p>
 
-    <!-- Ссылки на регистрацию и авторизацию. -->
+    <!-- Registration and authentication links. -->
     <div class="actions">
-      <a class="button" href="/register.php">Создать аккаунт</a>
-      <a class="button button-outline" href="/login.php">Войти</a>
+      <a class="button" href="/register.php">Create an account</a>
+      <a class="button button-outline" href="/login.php">Sign in</a>
     </div>
   </div>
 
-  <!-- Декоративная виртуальная банковская карта. -->
-  <div class="hero-card" aria-label="Пример виртуальной карты">
+  <!-- Decorative virtual bank card. -->
+  <div class="hero-card" aria-label="Virtual card example">
     <div class="card-top">
       <span>NEOBANK</span>
       <span class="card-icon">✦</span>
@@ -111,57 +111,57 @@ page_header('Добро пожаловать', current_user());
 </section>
 
 <!--
- Блок статистики.
+ Statistics section.
 
- Значения рассчитываются на сервере PHP
- на основе результатов SQL-запросов.
+ Values are calculated on the PHP server
+ based on the results of SQL queries.
 -->
 <section class="section">
 
   <div class="section-title">
     <div>
       <div class="eyebrow">LIVE FROM POSTGRESQL</div>
-      <h2>Наш демо-банк в цифрах</h2>
+      <h2>Our demo bank in numbers</h2>
     </div>
   </div>
 
   <div class="stats">
 
-    <!-- Количество банковских счетов. -->
+    <!-- Number of bank accounts. -->
     <div class="stat">
-      <span>Виртуальных счетов</span>
+      <span>Virtual accounts</span>
       <strong><?= $accountsCount ?></strong>
     </div>
 
-    <!-- Количество операций в базе данных. -->
+    <!-- Number of transactions in the database. -->
     <div class="stat">
-      <span>Операций в истории</span>
+      <span>Transaction records</span>
       <strong><?= $operationsCount ?></strong>
     </div>
 
-    <!-- Количество отображаемых категорий (максимум 5). -->
+    <!-- Number of displayed categories (maximum 5). -->
     <div class="stat">
-      <span>Категорий расходов</span>
-      <strong><?= count($categories) ?> показано</strong>
+      <span>Expense categories</span>
+      <strong><?= count($categories) ?> displayed</strong>
     </div>
 
   </div>
 
 </section>
 
-<!-- Категории финансовых операций. -->
+<!-- Financial transaction categories. -->
 <section class="section">
 
   <div class="section-title">
     <div class="eyebrow">CATEGORIES</div>
-    <h2>Категории операций</h2>
+    <h2>Transaction categories</h2>
   </div>
 
   <div class="category-grid">
 
     <!--
-     foreach перебирает категории, полученные из PostgreSQL.
-     Для каждой категории создаётся отдельная HTML-карточка.
+     foreach iterates through the categories retrieved from PostgreSQL.
+     A separate HTML card is created for each category.
     -->
     <?php foreach ($categories as $category): ?>
 
@@ -170,13 +170,13 @@ page_header('Добро пожаловать', current_user());
         <span class="category-icon">✳</span>
 
         <!--
-         e() экранирует специальные HTML-символы,
-         защищая страницу от внедрения HTML-кода.
+         e() escapes special HTML characters,
+         protecting the page against HTML injection.
         -->
         <h3><?= e($category['name']) ?></h3>
 
-        <!-- Если описание отсутствует, выводится текст по умолчанию. -->
-        <p><?= e($category['description'] ?: 'Без описания') ?></p>
+        <!-- If the description is missing, display the default text. -->
+        <p><?= e($category['description'] ?: 'No description') ?></p>
 
       </div>
 
@@ -187,6 +187,6 @@ page_header('Добро пожаловать', current_user());
 </section>
 
 <?php
-// Формирование общей нижней части страницы.
+// Generate the common page footer.
 page_footer();
 ?>

@@ -2,10 +2,10 @@
 declare(strict_types=1);
 
 /**
- * Создаёт одноразовую математическую CAPTCHA для формы входа или регистрации.
- * Ответ хранится только в серверной PHP-сессии.
+ * Generates a one-time mathematical CAPTCHA for the login or registration form.
+ * The answer is stored only in the server-side PHP session.
  *
- * @param string $form Имя защищаемой формы (login или register).
+ * @param string $form Name of the protected form (login or register).
  * @return void
  */
 function captcha_generate(string $form): void
@@ -20,10 +20,10 @@ function captcha_generate(string $form): void
 }
 
 /**
- * Возвращает вопрос CAPTCHA; истёкшие задания обновляются.
+ * Returns the CAPTCHA question; expired challenges are regenerated.
  *
- * @param string $form Имя формы.
- * @return string Пример: «4 + 7».
+ * @param string $form Form name.
+ * @return string Example: "4 + 7".
  */
 function captcha_question(string $form): string
 {
@@ -40,12 +40,12 @@ function captcha_question(string $form): string
 }
 
 /**
- * Проверяет ответ на сервере и делает вопрос одноразовым.
- * После проверки всегда выдаётся новое задание.
+ * Verifies the answer on the server and makes the question single-use.
+ * A new challenge is always generated after verification.
  *
- * @param string $form Имя формы.
- * @param string $submitted Ответ пользователя.
- * @return bool Верный ли ответ на неистёкший вопрос.
+ * @param string $form Form name.
+ * @param string $submitted User's answer.
+ * @return bool Whether the answer to an unexpired question is correct.
  */
 function captcha_verify(string $form, string $submitted): bool
 {
@@ -63,21 +63,21 @@ function captcha_verify(string $form, string $submitted): bool
 }
 
 /**
- * Формирует доступное поле для прохождения CAPTCHA.
+ * Generates an accessible CAPTCHA input field.
  *
- * @param string $form Имя формы.
- * @return string Безопасная HTML-разметка поля.
+ * @param string $form Form name.
+ * @return string Safe HTML markup for the field.
  */
 function captcha_field(string $form): string
 {
     $question = e(captcha_question($form));
     return '<div class="captcha-box">'
-        . '<div class="captcha-head"><span class="captcha-tag">Проверка безопасности</span>'
-        . '<span class="captcha-time">Действует 5 минут</span></div>'
-        . '<label for="captcha-answer-' . e($form) . '">Сколько будет <strong>' . $question . '</strong>?</label>'
+        . '<div class="captcha-head"><span class="captcha-tag">Security Check</span>'
+        . '<span class="captcha-time">Valid for 5 minutes</span></div>'
+        . '<label for="captcha-answer-' . e($form) . '">What is <strong>' . $question . '</strong>?</label>'
         . '<input id="captcha-answer-' . e($form) . '" name="captcha_answer" '
         . 'type="number" inputmode="numeric" min="0" max="99" '
-        . 'required autocomplete="off" placeholder="Введите ответ">'
-        . '<p class="captcha-note">Решите пример, чтобы подтвердить, что вы человек.</p>'
+        . 'required autocomplete="off" placeholder="Enter your answer">'
+        . '<p class="captcha-note">Solve the equation to confirm that you are human.</p>'
         . '</div>';
 }

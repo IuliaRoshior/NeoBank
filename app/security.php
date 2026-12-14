@@ -2,10 +2,10 @@
 declare(strict_types=1);
 
 /**
- * Экранирует текст перед вставкой в HTML.
+ * Escapes text before inserting it into HTML.
  *
- * @param mixed $value Выводимое значение.
- * @return string Безопасный для HTML текст.
+ * @param mixed $value Value to be displayed.
+ * @return string HTML-safe text.
  */
 function e(mixed $value): string
 {
@@ -13,10 +13,10 @@ function e(mixed $value): string
 }
 
 /**
- * Перенаправляет браузер на внутренний адрес.
+ * Redirects the browser to an internal URL.
  *
- * @param string $path Путь внутри сайта, начиная с /.
- * @return never Завершает текущий запрос.
+ * @param string $path Internal website path starting with /.
+ * @return never Terminates the current request.
  */
 function redirect(string $path): never
 {
@@ -25,9 +25,9 @@ function redirect(string $path): never
 }
 
 /**
- * Генерирует или возвращает токен защиты POST-форм от CSRF.
+ * Generates or retrieves a CSRF protection token for POST forms.
  *
- * @return string Случайный токен текущей сессии.
+ * @return string Random token for the current session.
  */
 function csrf_token(): string
 {
@@ -38,9 +38,9 @@ function csrf_token(): string
 }
 
 /**
- * Печатает скрытое поле CSRF для формы.
+ * Generates a hidden CSRF field for the form.
  *
- * @return string HTML-разметка скрытого поля.
+ * @return string HTML markup of the hidden field.
  */
 function csrf_field(): string
 {
@@ -48,7 +48,7 @@ function csrf_field(): string
 }
 
 /**
- * Требует POST-запрос и совпадение CSRF-токена.
+ * Requires a POST request and a matching CSRF token.
  *
  * @return void
  */
@@ -56,19 +56,19 @@ function verify_post(): void
 {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         http_response_code(405);
-        exit('Метод не разрешён.');
+        exit('Method not allowed.');
     }
     $token = (string)($_POST['csrf_token'] ?? '');
     if (!hash_equals(csrf_token(), $token)) {
         http_response_code(403);
-        exit('Ошибка проверки формы. Обновите страницу и повторите попытку.');
+        exit('Form verification failed. Refresh the page and try again.');
     }
 }
 
 /**
- * Получает актуального пользователя по идентификатору из сессии.
+ * Retrieves the current user using the identifier stored in the session.
  *
- * @return array<string,mixed>|null Пользователь или null без авторизации.
+ * @return array<string,mixed>|null User data or null if not authenticated.
  */
 function current_user(): ?array
 {
@@ -83,9 +83,9 @@ function current_user(): ?array
 }
 
 /**
- * Проверяет аутентификацию и перенаправляет гостя на форму входа.
+ * Verifies authentication and redirects unauthenticated visitors to the login form.
  *
- * @return array<string,mixed> Авторизованный пользователь.
+ * @return array<string,mixed> Authenticated user.
  */
 function require_login(): array
 {
@@ -97,24 +97,24 @@ function require_login(): array
 }
 
 /**
- * Проверяет административную роль на сервере.
+ * Verifies the administrator role on the server.
  *
- * @return array<string,mixed> Авторизованный администратор.
+ * @return array<string,mixed> Authenticated administrator.
  */
 function require_admin(): array
 {
     $user = require_login();
     if ($user['role'] !== 'ADMIN') {
         http_response_code(403);
-        exit('Доступ только для администратора.');
+        exit('Access restricted to administrators.');
     }
     return $user;
 }
 
 /**
- * Устанавливает данные аутентификации после правильного пароля.
+ * Sets authentication data after successful password verification.
  *
- * @param int $userId Идентификатор пользователя.
+ * @param int $userId User identifier.
  * @return void
  */
 function login_user(int $userId): void
@@ -125,7 +125,7 @@ function login_user(int $userId): void
 }
 
 /**
- * Уничтожает сессию авторизации и её cookie.
+ * Destroys the authentication session and its cookie.
  *
  * @return void
  */
@@ -147,9 +147,9 @@ function logout_user(): void
 }
 
 /**
- * Запоминает короткое сообщение между POST и GET.
+ * Stores a short notification between POST and GET requests.
  *
- * @param string $message Сообщение для пользователя.
+ * @param string $message Message for the user.
  * @return void
  */
 function flash(string $message): void
@@ -158,9 +158,9 @@ function flash(string $message): void
 }
 
 /**
- * Читает одноразовое сообщение из сессии.
+ * Retrieves a one-time notification from the session.
  *
- * @return string|null Сообщение или null.
+ * @return string|null Message or null.
  */
 function pull_flash(): ?string
 {
@@ -170,10 +170,10 @@ function pull_flash(): ?string
 }
 
 /**
- * Возвращает длину строки в символах UTF-8 при доступном mbstring.
+ * Returns the string length in UTF-8 characters when mbstring is available.
  *
- * @param string $value Проверяемый текст.
- * @return int Длина строки.
+ * @param string $value Text to be checked.
+ * @return int String length.
  */
 function text_length(string $value): int
 {

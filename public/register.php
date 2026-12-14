@@ -2,70 +2,70 @@
 declare(strict_types=1);
 
 /**
- * NeoBank — регистрация пользователей.
+ * NeoBank — user registration.
  *
- * Файл: public/register.php
+ * File: public/register.php
  *
- * Назначение:
- * Отображает форму регистрации и обрабатывает данные
- * нового пользователя на стороне PHP-сервера.
+ * Purpose:
+ * Displays the registration form and processes
+ * new user data on the PHP server.
  *
- * Этапы регистрации:
- * 1. Проверка текущей авторизации.
- * 2. Получение данных методом POST.
- * 3. Проверка CSRF-токена и CAPTCHA.
- * 4. Серверная валидация имени, email и пароля.
- * 5. Хеширование пароля.
- * 6. Добавление пользователя в PostgreSQL.
- * 7. Автоматическое создание банковского счёта.
- * 8. Создание пользовательской сессии.
+ * Registration stages:
+ * 1. Check the current authentication status.
+ * 2. Retrieve data using the POST method.
+ * 3. Verify the CSRF token and CAPTCHA.
+ * 4. Perform server-side validation of the name, email and password.
+ * 5. Hash the password.
+ * 6. Add the user to PostgreSQL.
+ * 7. Automatically create a bank account.
+ * 8. Create a user session.
  *
- * Безопасность:
- * - проверка данных на сервере;
- * - подготовленные SQL-запросы PDO;
- * - хеширование паролей;
- * - транзакция PostgreSQL;
- * - защита CSRF;
- * - математическая CAPTCHA.
+ * Security:
+ * - server-side data validation;
+ * - prepared SQL statements using PDO;
+ * - password hashing;
+ * - PostgreSQL transaction;
+ * - CSRF protection;
+ * - mathematical CAPTCHA.
  */
 
-// Подключение конфигурации и функций приложения.
+// Include the application configuration and functions.
 require dirname(__DIR__) . '/app/bootstrap.php';
 
 /**
- * Проверка текущей авторизации.
+ * Check the current authentication status.
  *
- * Если пользователь уже авторизован,
- * повторная регистрация не требуется.
+ * If the user is already authenticated,
+ * registration is not required again.
  */
 if (current_user()) {
     redirect('/dashboard.php');
 }
 
-// Начальные значения переменных формы.
+// Initial values of the form variables.
 $error = null;
 $fullName = '';
 $email = '';
 
 /**
- * Обработка формы регистрации.
+ * Process the registration form.
  *
- * Выполняется только после получения
- * HTTP-запроса методом POST.
+ * Executed only after receiving
+ * an HTTP POST request.
  */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    // Серверная проверка CSRF-токена.
+    // Server-side CSRF token verification.
     verify_post();
 
     /**
-     * Проверка CAPTCHA.
+     * Verify the CAPTCHA.
      *
-     * captcha_verify() получает идентификатор формы
-     * и ответ пользователя.
+     * captcha_verify() receives the form identifier
+     * and the user's answer.
      *
-     * Возвращает true при успешной проверке,
-     * иначе false.
+     * Returns true if verification succeeds,
+     * otherwise false.
      */
     $captchaValid = captcha_verify(
         'register',
@@ -73,11 +73,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     );
 
     /**
-     * Получение данных из POST-запроса.
+     * Retrieve data from the POST request.
      *
-     * trim() удаляет пробелы по краям строки.
-     * strtolower() приводит email к нижнему регистру.
-     * Отсутствующие значения заменяются пустой строкой.
+     * trim() removes whitespace from both ends of the string.
+     * strtolower() converts the email to lowercase.
+     * Missing values are replaced with an empty string.
      */
     $fullName = trim(
         (string)($_POST['full_name'] ?? '')
@@ -90,84 +90,84 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password = (string)($_POST['password'] ?? '');
 
     /**
-     * Проверка результата CAPTCHA.
+     * Check the CAPTCHA verification result.
      *
-     * Если ответ неправильный или срок действия
-     * истёк, регистрация не выполняется.
+     * If the answer is incorrect or the challenge has
+     * expired, registration is not performed.
      */
     if (!$captchaValid) {
 
-        $error = 'Неверный ответ CAPTCHA или время проверки истекло. Решите новый пример.';
+        $error = 'Incorrect CAPTCHA answer or verification has expired. Please solve the new challenge.';
 
     /**
-     * Серверная валидация имени пользователя.
+     * Server-side validation of the user's name.
      *
-     * Имя обязательно для заполнения.
-     * Максимальная длина — 100 символов.
+     * The name is required.
+     * The maximum length is 100 characters.
      */
     } elseif ($fullName === '' || text_length($fullName) > 100) {
 
-        $error = 'Укажите имя длиной до 100 символов.';
+        $error = 'Enter a name of up to 100 characters.';
 
     /**
-     * Серверная валидация email.
+     * Server-side email validation.
      *
-     * FILTER_VALIDATE_EMAIL проверяет формат адреса.
-     * Максимальная длина — 254 символа.
+     * FILTER_VALIDATE_EMAIL checks the email address format.
+     * The maximum length is 254 characters.
      *
-     * Проверка выполняется средствами PHP,
-     * независимо от ограничений HTML-формы.
+     * Validation is performed by PHP,
+     * independently of HTML form constraints.
      */
     } elseif (
         !filter_var($email, FILTER_VALIDATE_EMAIL) ||
         text_length($email) > 254
     ) {
 
-        $error = 'Введите корректный email.';
+        $error = 'Enter a valid email address.';
 
     /**
-     * Проверка длины пароля.
+     * Validate the password length.
      *
-     * Допустимая длина — от 10 до 128 байтов.
-     * strlen() возвращает длину строки в байтах.
+     * The allowed length is between 10 and 128 bytes.
+     * strlen() returns the string length in bytes.
      */
     } elseif (
         strlen($password) < 10 ||
         strlen($password) > 128
     ) {
 
-        $error = 'Пароль должен содержать от 10 до 128 символов.';
+        $error = 'The password must contain between 10 and 128 characters.';
 
     } else {
 
         /**
-         * Получение подключения PDO к PostgreSQL.
+         * Retrieve the PDO connection to PostgreSQL.
          *
-         * db() возвращает объект подключения,
-         * используемый для выполнения SQL-запросов.
+         * db() returns the connection object
+         * used to execute SQL queries.
          */
         $pdo = db();
 
         try {
 
             /**
-             * Начало транзакции базы данных.
+             * Begin the database transaction.
              *
-             * Регистрация пользователя и создание
-             * его банковского счёта должны завершиться
-             * совместно, без частичного сохранения.
+             * User registration and the creation of
+             * the user's bank account must complete
+             * together, without partial persistence.
              */
             $pdo->beginTransaction();
 
             /**
-             * Подготовка SQL-запроса на создание пользователя.
+             * Prepare the SQL statement to create a user.
              *
-             * INSERT добавляет запись в таблицу users.
-             * RETURNING id возвращает идентификатор
-             * созданного пользователя.
+             * INSERT adds a record to the users table.
+             * RETURNING id returns the identifier
+             * of the newly created user.
              *
-             * Знаки ? обозначают параметры запроса,
-             * значения которых передаются через execute().
+             * The ? symbols represent query parameters,
+             * whose values are passed through execute().
              */
             $stmt = $pdo->prepare(
                 'INSERT INTO users (full_name, email, password_hash, role)
@@ -175,10 +175,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
 
             /**
-             * Выполнение INSERT.
+             * Execute the INSERT statement.
              *
-             * password_hash() создаёт хеш пароля.
-             * При обычной регистрации назначается роль USER.
+             * password_hash() generates a password hash.
+             * Standard registration assigns the USER role.
              */
             $stmt->execute([
                 $fullName,
@@ -188,32 +188,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
 
             /**
-             * Получение идентификатора пользователя.
+             * Retrieve the user identifier.
              *
-             * fetchColumn() возвращает значение
-             * первого столбца результата RETURNING id.
+             * fetchColumn() returns the value
+             * of the first column in the RETURNING id result.
              */
             $userId = (int)$stmt->fetchColumn();
 
             /**
-             * Генерация номера виртуального счёта.
+             * Generate a virtual account number.
              *
-             * random_bytes(10) создаёт 10 случайных байтов.
-             * bin2hex() переводит их в шестнадцатеричную строку.
-             * strtoupper() переводит буквы в верхний регистр.
+             * random_bytes(10) generates 10 random bytes.
+             * bin2hex() converts them into a hexadecimal string.
+             * strtoupper() converts letters to uppercase.
              *
-             * Пользователь не может самостоятельно указать
-             * идентификатор владельца создаваемого счёта.
+             * The user cannot manually specify
+             * the owner identifier of the account being created.
              */
             $accountNumber = 'NB' . strtoupper(
                 bin2hex(random_bytes(10))
             );
 
             /**
-             * Создание банковского счёта пользователя.
+             * Create the user's bank account.
              *
-             * Новый счёт связывается с пользователем
-             * через внешний ключ accounts.user_id.
+             * The new account is associated with the user
+             * through the accounts.user_id foreign key.
              */
             $stmt = $pdo->prepare(
                 'INSERT INTO accounts (user_id, account_number)
@@ -226,30 +226,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
 
             /**
-             * Подтверждение транзакции.
+             * Commit the transaction.
              *
-             * commit() сохраняет создание пользователя
-             * и его банковского счёта.
+             * commit() saves the newly created user
+             * and their bank account.
              */
             $pdo->commit();
 
             /**
-             * Автоматическая авторизация пользователя.
+             * Automatically authenticate the user.
              *
-             * login_user() создаёт авторизованную
-             * пользовательскую сессию.
+             * login_user() creates an authenticated
+             * user session.
              */
             login_user($userId);
 
-            // Переход в личный кабинет.
+            // Redirect to the dashboard.
             redirect('/dashboard.php');
 
         /**
-         * Обработка ошибки PostgreSQL.
+         * Handle PostgreSQL errors.
          *
-         * При ошибке транзакция отменяется.
-         * Пользователь и его счёт не должны
-         * остаться частично созданными.
+         * If an error occurs, the transaction is rolled back.
+         * The user and their account must not
+         * remain partially created.
          */
         } catch (PDOException $exception) {
 
@@ -257,42 +257,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $pdo->rollBack();
             }
 
-            // Техническая ошибка записывается в журнал.
+            // Record the technical error in the server log.
             error_log($exception->getMessage());
 
             /**
-             * Код SQLSTATE 23505 обозначает
-             * нарушение ограничения UNIQUE.
+             * SQLSTATE code 23505 indicates
+             * a UNIQUE constraint violation.
              *
-             * В остальных случаях выводится
-             * общее сообщение об ошибке.
+             * In all other cases, a generic
+             * error message is displayed.
              */
             $error = $exception->getCode() === '23505'
-                ? 'Пользователь с таким email уже зарегистрирован.'
-                : 'Не удалось создать учётную запись. Повторите попытку.';
+                ? 'A user with this email address is already registered.'
+                : 'Unable to create the account. Please try again.';
         }
     }
 }
 
-// Формирование верхней части страницы.
-page_header('Регистрация');
+// Generate the page header.
+page_header('Registration');
 ?>
 
-<!-- Основной блок страницы регистрации. -->
+<!-- Main section of the registration page. -->
 <section class="auth-layout">
 
- <!-- Информационная часть страницы. -->
+ <!-- Informational section of the page. -->
  <div class="auth-panel">
   <div class="eyebrow">JOIN NEOBANK</div>
-  <h1>Начни с чистого счёта</h1>
+  <h1>Start with a fresh account</h1>
  </div>
 
- <!-- Форма регистрации пользователя. -->
+ <!-- User registration form. -->
  <div class="panel auth-form">
 
-  <h2>Регистрация</h2>
+  <h2>Registration</h2>
 
-  <!-- Вывод сообщения о серверной ошибке. -->
+  <!-- Display the server-side error message. -->
   <?php if ($error): ?>
    <p class="error" role="alert">
     <?= e($error) ?>
@@ -300,21 +300,21 @@ page_header('Регистрация');
   <?php endif; ?>
 
   <!--
-   Форма отправляет данные методом POST.
-   PHP обрабатывает их в текущем файле.
+   The form submits data using the POST method.
+   PHP processes the data in the current file.
   -->
   <form method="post" action="/register.php">
 
-    <!-- Генерация скрытого CSRF-токена. -->
+    <!-- Generate the hidden CSRF token. -->
     <?= csrf_field() ?>
 
     <!--
-     Поле имени и фамилии.
+     Full name field.
 
-     required и maxlength выполняют первоначальную
-     проверку в браузере.
+     required and maxlength perform initial
+     validation in the browser.
     -->
-    <label>Имя и фамилия
+    <label>Full Name
      <input
          type="text"
          name="full_name"
@@ -325,7 +325,7 @@ page_header('Регистрация');
      >
     </label>
 
-    <!-- Поле электронной почты. -->
+    <!-- Email field. -->
     <label>Email
      <input
          type="email"
@@ -338,13 +338,13 @@ page_header('Регистрация');
     </label>
 
     <!--
-     Поле пароля.
+     Password field.
 
-     type="password" скрывает вводимые символы.
-     minlength и maxlength задают ограничения браузера.
-     Пароль не возвращается в HTML после ошибки.
+     type="password" hides the entered characters.
+     minlength and maxlength define browser constraints.
+     The password is not returned to the HTML after an error.
     -->
-    <label>Пароль
+    <label>Password
      <input
          type="password"
          name="password"
@@ -355,26 +355,26 @@ page_header('Регистрация');
      >
     </label>
 
-    <!-- Математическая CAPTCHA для регистрации. -->
+    <!-- Mathematical CAPTCHA for registration. -->
     <?= captcha_field('register') ?>
 
-    <!-- Отправка формы на сервер. -->
+    <!-- Submit the form to the server. -->
     <button type="submit" class="button wide">
-     Создать аккаунт
+     Create an Account
     </button>
 
   </form>
 
-  <!-- Ссылка на страницу авторизации. -->
+  <!-- Link to the login page. -->
   <p class="helper">
-   Есть аккаунт?
-   <a href="/login.php">Войти</a>
+   Already have an account?
+   <a href="/login.php">Sign In</a>
   </p>
 
  </div>
 </section>
 
 <?php
-// Формирование нижней части HTML-страницы.
+// Generate the HTML page footer.
 page_footer();
 ?>
