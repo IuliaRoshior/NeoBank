@@ -1,113 +1,294 @@
-# NeoBank — учебное PHP-приложение
+# NeoBank — PHP Banking Application
 
-**NeoBank** — традиционное серверное веб-приложение на PHP 8.1+ и PostgreSQL. Виртуальные средства, **не реальный банк**. Код подходит для изучения веб-программирования, работы с реляционной БД, сессий и CRUD.
+**NeoBank** is an educational, server-side web application built with PHP 8.1+ and PostgreSQL. It operates with virtual funds and **does not provide real banking services**. The project demonstrates web development fundamentals, relational database management, session handling, and CRUD operations.
 
-## Функции
+## Features
 
-- Публичная страница: число счетов и операций, категории из PostgreSQL (серверная генерация).
-- Регистрация пользователя с хешем пароля (`password_hash`), автоматическое открытие виртуального счета.
-- Вход (`password_verify`) и выход через сессию.
-- Защищённый личный кабинет: счета, рассчитанные балансы, последние операции.
-- Добавление виртуальных доходов, расходов и переводов; серверная и клиентская проверка данных.
-- Поиск по типу, датам, суммам и описанию (`history.php`).
-- Администратор: просмотр пользователей, создание других администраторов и полный CRUD категорий.
-- Защита POST-форм от CSRF, параметризованные SQL-запросы, HTML-экранирование.
-- Учебная математическая CAPTCHA на формах регистрации и входа: серверная проверка, одноразовый вопрос и срок действия 5 минут.
+- **Public homepage** — dynamically displays account and transaction statistics and categories retrieved from PostgreSQL using server-side rendering.
+- **User registration** — password hashing (`password_hash`) and automatic virtual account creation.
+- **Authentication** — secure password verification (`password_verify`) and session-based login and logout.
+- **Protected dashboard** — account management, calculated balances, and recent transactions.
+- **Financial operations** — virtual income, expenses, and transfers with client-side and server-side validation.
+- **Transaction history** — filtering by transaction type, date, amount, and description (`history.php`).
+- **Administration panel** — user overview, administrator creation, and full CRUD functionality for transaction categories.
+- **Security measures** — CSRF protection for POST forms, parameterized SQL queries, and HTML escaping.
+- **Mathematical CAPTCHA** — server-side verification on registration and login forms, with single-use challenges and a five-minute expiration period.
 
-## Требования
+## Requirements
 
-- PHP **8.1 или новее** (используются `match`, строгие типы и именованные аргументы функций).
-- Модуль PHP `pdo_pgsql` (и `pgsql` при желании), `openssl`/`random_bytes` из PHP.
-- PostgreSQL и база `project_neobank` с таблицами исходного проекта.
-- SQL-файлы `neobank_01_schema.sql` и `neobank_02_data_fixed.sql` — **оригинальные материалы этапа БД, которые запускались ранее**. Поставляются здесь в `database/` для удобства.
+- PHP **8.1 or higher** (`match` expressions, strict typing, and named arguments).
+- PHP extensions `pdo_pgsql`, optionally `pgsql`, and support for `openssl` and `random_bytes`.
+- PostgreSQL with a `project_neobank` database containing the original project tables.
+- SQL files `neobank_01_schema.sql` and `neobank_02_data_fixed.sql` are original database development materials included in the `database/` directory for convenience.
 
-### Запуск на Windows
+## Installation and Setup — Windows
 
-1. Создать таблицы и тестовые записи в DBeaver: открыть `project_neobank`, выполнить `database/01_schema.sql`, затем `database/02_data.sql`. **Если эти таблицы уже есть, не выполняйте схему повторно**. Демо-данные рассчитаны на повторный запуск, но все равно рекомендуется резервная копия.
-2. Проверить PHP в терминале: `php -v` и `php -m`. В списке расширений должен быть `pdo_pgsql`. Если его нет, включить `extension=pdo_pgsql` в активном `php.ini` (определяется через `php --ini`) и перезапустить PHP.
-3. Скопировать `config.local.php.example` в `config.local.php` (в PowerShell: `Copy-Item config.local.php.example config.local.php`). Вставить **свой пароль пользователя `postgres`**. Никогда не выкладывать этот файл в GitHub.
-4. Из корня проекта запустить локальный сервер разработки:
+### 1. Initialize the database
 
-   ```powershell
-   php -S localhost:8000 -t public
-   ```
+Open the `project_neobank` database in DBeaver and execute the following SQL scripts in order:
 
-5. Открыть `http://localhost:8000/` в браузере. Не использовать встроенный PHP-сервер для публикации в интернете.
+- `database/01_schema.sql`
+- `database/02_data.sql`
 
-### Демо-пользователи
+**Do not execute the schema script again if the tables already exist.** The sample data script is designed to support repeated execution. However, creating a backup is recommended.
 
-Только при успешной загрузке `02_data.sql`:
+### 2. Verify the PHP installation
 
-| Роль | Email | Пароль |
+Run the following commands:
+
+```powershell
+php -v
+php -m
+```
+
+Ensure that `pdo_pgsql` is enabled.
+
+If the extension is missing, locate the active `php.ini` configuration file:
+
+```powershell
+php --ini
+```
+
+Enable the extension and restart PHP.
+
+```ini
+extension=pdo_pgsql
+```
+
+### 3. Configure the database connection
+
+Copy the example configuration file:
+
+```powershell
+Copy-Item config.local.php.example config.local.php
+```
+
+Enter your PostgreSQL credentials in `config.local.php`.
+
+**Never commit this file to GitHub or expose database credentials publicly.**
+
+### 4. Start the development server
+
+Run the following command from the project root directory:
+
+```powershell
+php -S localhost:8000 -t public
+```
+
+### 5. Open the application
+
+Navigate to [http://localhost:8000/](http://localhost:8000/).
+
+The built-in PHP development server should not be used for production deployment.
+
+## Demo Accounts
+
+The following accounts are available after successfully importing `02_data.sql`.
+
+| Role | Email | Password |
 |---|---|---|
 | ADMIN | `admin@neobank.example` | `AdminDemo!2026` |
 | USER | `ana@neobank.example` | `DemoUser!2026` |
 
-Не используйте эти пароли вне локальной демонстрации.
+These credentials are intended exclusively for local demonstration and testing.
 
-## Структура
+## Project Structure
 
-- `public/index.php` — публичный компонент.
-- `public/register.php`, `login.php`, `logout.php` — аутентификация.
-- `public/dashboard.php`, `operation.php`, `history.php` — личный кабинет и операции.
-- `public/admin.php` — защищённая административная панель.
-- `app/db.php` — PDO и параметры подключения.
-- `app/security.php` — сессии, CSRF, роли, экранирование.
-- `app/finance.php` — суммы, баланс, переводы с блокировками.
-- `app/view.php` — общие HTML-шаблоны.
-- `public/assets` — CSS и JavaScript.
-- `database` — схема и наполнение БД.
+```text
+NeoBank/
+├── app/
+│   ├── db.php
+│   ├── security.php
+│   ├── finance.php
+│   └── view.php
+├── public/
+│   ├── assets/
+│   ├── index.php
+│   ├── register.php
+│   ├── login.php
+│   ├── logout.php
+│   ├── dashboard.php
+│   ├── operation.php
+│   ├── history.php
+│   └── admin.php
+├── database/
+│   ├── 01_schema.sql
+│   └── 02_data.sql
+├── config.local.php.example
+└── config.local.php
+```
 
-## Сценарии проверки
+| File / Directory | Description |
+|---|---|
+| `public/index.php` | Public homepage |
+| `public/register.php` | User registration |
+| `public/login.php` | User authentication |
+| `public/logout.php` | Session termination |
+| `public/dashboard.php` | Personal dashboard |
+| `public/operation.php` | Financial transaction processing |
+| `public/history.php` | Transaction history and filtering |
+| `public/admin.php` | Protected administration panel |
+| `app/db.php` | PDO database connection and configuration |
+| `app/security.php` | Session management, CSRF protection, role verification, and output escaping |
+| `app/finance.php` | Financial calculations, balance management, and transfers with row-level locking |
+| `app/view.php` | Shared HTML templates |
+| `public/assets/` | CSS and JavaScript resources |
+| `database/` | Database schema and sample data |
 
-1. Открыть главную страницу без входа. Три динамических показателя должны отображаться из БД.
-2. Зарегистрироваться → увидеть новый счёт в кабинете.
-3. Добавить операцию INCOME (пополнение) с суммой, датой и категорией.
-4. Добавить EXPENSE на сумму, меньшую остатка → проверить уменьшение баланса.
-5. Попытаться списать больше остатка → увидеть понятную ошибку.
-6. Сделать TRANSFER на номер чужого тестового счёта → проверить обе истории и балансы.
-7. На странице истории применить разные фильтры.
-8. Зайти администратором → добавить/переименовать/удалить категорию без операций, создать администратора.
-9. Убедиться, что обычный USER получает отказ при прямом переходе на `/admin.php`.
+## Testing Scenarios
 
-## Схема БД
+1. Open the homepage without authentication and verify that all three dynamic indicators are retrieved from the database.
+2. Register a new user and verify that a virtual account is automatically created.
+3. Create an `INCOME` transaction specifying the amount, date, and category.
+4. Create an `EXPENSE` transaction with an amount below the available balance and verify the balance reduction.
+5. Attempt to withdraw more than the available balance and verify that an appropriate error message is displayed.
+6. Perform a `TRANSFER` to another test account and verify both transaction histories and account balances.
+7. Apply different filters on the transaction history page.
+8. Log in as an administrator and perform the following operations:
+   - Create a category.
+   - Rename a category.
+   - Delete a category without associated transactions.
+   - Create another administrator.
+9. Verify that a regular `USER` is denied access when attempting to navigate directly to `/admin.php`.
 
-6 таблиц: `users`, `accounts`, `categories`, `transactions`, `tags`, `transaction_tags`. Связи 1:N между пользователями и счетами, счетами и транзакциями, категориями и транзакциями. Связь M:N между транзакциями и метками реализована через `transaction_tags` с атрибутом `tagged_at`. Операции: `INCOME`, `EXPENSE`, `TRANSFER`; каждая строка хранит направление движения денег. Остаток вычисляется как поступления минус списания.
+## Database Architecture
 
-## Безопасность и границы учебного проекта
+The relational database consists of six tables.
 
-- Пароли хешируются, роли проверяются на сервере при каждом доступе.
-- `SELECT ... FOR UPDATE` блокирует затрагиваемые счета на время операции; вычисление остатка и запись операции происходят в одной транзакции PostgreSQL.
-- В проекте **нет** настоящих банковских счетов, переводов, системы идемпотентности, 2FA, полноценного аудита действий администратора или внешнего платёжного API.
-- Не публикуйте сайт в интернет без дополнительного аудита безопасности и ограничений на многократные запросы. Демо-учётные записи и пароли удалите перед публикацией.
-- Из-за учебных требований управление категориями глобально и доступно ADMIN, но обычный пользователь видит только собственные операции.
-- Восстановление пароля — необязательная функция по заданию, здесь не реализована.
+| Table | Purpose |
+|---|---|
+| `users` | User information, authentication credentials, and roles |
+| `accounts` | Virtual bank accounts |
+| `categories` | Transaction categories |
+| `transactions` | Financial operations |
+| `tags` | Transaction labels |
+| `transaction_tags` | Many-to-many relationships between transactions and tags |
 
-## Документация для защиты
+### Relationships
 
-В исходном задании указано **PHPDoc**: функции PHP снабжены docblock с назначением, параметрами и возвращаемыми значениями. Добавьте в репозиторий скриншоты главной страницы, входа, кабинета, формы, поиска и панели администратора. Отдельно подготовьте ответы на контрольные вопросы, когда получите их формулировки, и список реально использованных источников.
+- `users` → `accounts` — One-to-Many (1:N)
+- `accounts` → `transactions` — One-to-Many (1:N)
+- `categories` → `transactions` — One-to-Many (1:N)
+- `transactions` ↔ `tags` — Many-to-Many (M:N)
 
-## Контрольные вопросы (темы для подготовки)
+The many-to-many relationship is implemented through the `transaction_tags` junction table, which includes an additional `tagged_at` attribute.
 
-- Что такое сессия и зачем `session_regenerate_id()`?
-- Чем хеширование пароля отличается от шифрования?
-- Зачем PDO и параметризованные запросы?
-- Почему нужны и клиентская, и серверная валидация?
-- Что такое CSRF, и как проверяется токен?
-- Чем внешние ключи и транзакции помогают целостности данных?
-- Для чего `SELECT FOR UPDATE` при одновременных списаниях?
+### Transaction Types
 
-## Полезные источники
+| Type | Description |
+|---|---|
+| `INCOME` | Incoming funds |
+| `EXPENSE` | Outgoing funds |
+| `TRANSFER` | Transfer between virtual accounts |
 
-- Документация PHP: https://www.php.net/manual/ru/
-- PDO PostgreSQL: https://www.php.net/manual/en/ref.pdo-pgsql.php
-- Password hashing: https://www.php.net/manual/en/function.password-hash.php
-- PostgreSQL: https://www.postgresql.org/docs/current/
-- OWASP CSRF Prevention Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html
+Each transaction record represents the direction of fund movement.
 
-## CAPTCHA в учебной версии
+Account balances are calculated dynamically using the following formula:
 
-На страницах `/login.php` и `/register.php` появляется арифметический вопрос, например «Сколько будет 4 + 7?». Ответ сохраняется в PHP-сессии на сервере, а не в HTML, действителен 5 минут и используется только один раз. Если ответ неверен, пользователь получает новый вопрос и сообщение об ошибке.
+```text
+Account Balance = Total Incoming Funds - Total Outgoing Funds
+```
 
-**Важно:** арифметическая CAPTCHA подходит для демонстрации серверной проверки в учебном проекте, но легко обходится современными ботами. Для публичного сайта нужна полноценная антибот-защита, например Cloudflare Turnstile с серверной проверкой токена, и ограничение частоты попыток входа.
+## Security
 
+The application implements several security mechanisms.
+
+- Password hashing and verification.
+- Session-based authentication.
+- Server-side role-based access control (RBAC).
+- CSRF token protection.
+- Parameterized SQL queries using PDO.
+- HTML output escaping.
+- Client-side and server-side input validation.
+- Database transactions.
+- Row-level locking.
+- Single-use mathematical CAPTCHA.
+
+### Transaction Integrity and Concurrency Control
+
+The application uses PostgreSQL row-level locking through `SELECT ... FOR UPDATE` to lock affected accounts during financial operations.
+
+Balance calculation and transaction insertion are performed within a single PostgreSQL transaction to maintain data consistency during concurrent operations.
+
+## Project Limitations
+
+NeoBank is an educational project designed to demonstrate backend development and relational database principles.
+
+The application does not implement:
+
+- Real banking accounts or financial transfers.
+- External payment gateway integration.
+- Transaction idempotency mechanisms.
+- Two-factor authentication (2FA).
+- Comprehensive administrator activity auditing.
+- Password recovery functionality.
+
+Additional security auditing and rate limiting are required before any public deployment. All demonstration accounts and credentials must be removed before deployment.
+
+Category management is global and restricted to administrators, while regular users can only access their own financial transactions.
+
+## CAPTCHA Implementation
+
+The `/login.php` and `/register.php` pages include a mathematical CAPTCHA challenge.
+
+For example:
+
+```text
+What is 4 + 7?
+```
+
+The expected answer is stored in the server-side PHP session and is never exposed in the HTML source.
+
+Each CAPTCHA challenge:
+
+- Is valid for five minutes.
+- Can only be used once.
+- Is verified on the server.
+- Is regenerated after an incorrect answer.
+
+**Important:** This implementation demonstrates server-side validation for educational purposes. Mathematical CAPTCHA can be bypassed by modern automated bots.
+
+A production environment would require stronger anti-bot protection, such as Cloudflare Turnstile with server-side token verification, combined with login rate limiting.
+
+## Code Documentation
+
+The project follows PHPDoc documentation conventions.
+
+PHP functions include documentation blocks describing:
+
+- Function purpose and responsibilities.
+- Input parameters.
+- Return values.
+
+For the academic project presentation, screenshots should be added to the repository demonstrating the following components:
+
+- Public homepage.
+- Authentication page.
+- User dashboard.
+- Financial transaction form.
+- Transaction history and filtering.
+- Administration panel.
+
+Answers to the official assessment questions and a list of references actually used during development should be prepared separately.
+
+## Technical Concepts and Review Questions
+
+- What is a session, and why is `session_regenerate_id()` necessary?
+- What is the difference between password hashing and encryption?
+- Why are PDO and parameterized SQL queries used?
+- Why are both client-side and server-side validation necessary?
+- What is CSRF, and how is a CSRF token verified?
+- How do foreign keys and database transactions maintain data integrity?
+- Why is `SELECT FOR UPDATE` necessary when processing concurrent withdrawals?
+
+## References
+
+- [PHP Documentation](https://www.php.net/manual/en/)
+- [PDO PostgreSQL Driver](https://www.php.net/manual/en/ref.pdo-pgsql.php)
+- [PHP Password Hashing](https://www.php.net/manual/en/function.password-hash.php)
+- [PostgreSQL Documentation](https://www.postgresql.org/docs/current/)
+- [OWASP CSRF Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
+
+---
+
+**Educational project built with PHP and PostgreSQL to demonstrate backend development, relational database design, authentication, transaction processing, and web application security fundamentals.**

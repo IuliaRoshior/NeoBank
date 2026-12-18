@@ -1,27 +1,28 @@
 -- NeoBank | 02_data.sql | PostgreSQL
--- Сначала выполните 01_schema.sql внутри базы project_neobank.
--- Только демонстрационные пользователи, счета и условные MDL; реальных денег нет.
--- Учебные пароли: USER = DemoUser!2026, ADMIN = AdminDemo!2026.
--- Для реального приложения смените демо-пароли, не публикуйте секреты.
--- Именованные записи (пользователи/счета/категории/метки) пропускаются при совпадении;
--- транзакции повторно не создаются при совпадении уникальных DEMO-описаний.
+-- First, execute 01_schema.sql in the project_neobank database.
+-- Demo users, accounts and simulated MDL only; no real money is involved.
+-- Demo passwords: USER = DemoUser!2026, ADMIN = AdminDemo!2026.
+-- For a real application, change the demo passwords and do not publish secrets.
+-- Named records (users/accounts/categories/tags) are skipped if a matching record exists;
+-- transactions are not recreated if their unique DEMO descriptions match.
 
 BEGIN;
 
--- 1. Категории: Education оставляем без операций и описания (NULL).
+-- 1. Categories: Education is left without transactions or a description (NULL).
 INSERT INTO categories (name, description) VALUES
-    ('Salary', 'Заработная плата'),
-    ('Freelance', 'Доходы от заказов'),
-    ('Food', 'Продукты и питание'),
-    ('Shopping', 'Покупки'),
-    ('Bills', 'Коммунальные и регулярные платежи'),
-    ('Transport', 'Транспорт'),
-    ('Healthcare', 'Медицинские расходы'),
-    ('Transfer', 'Внутренние переводы'),
+    ('Salary', 'Salary income'),
+    ('Freelance', 'Freelance income'),
+    ('Food', 'Groceries and dining'),
+    ('Shopping', 'Shopping expenses'),
+    ('Bills', 'Utilities and recurring payments'),
+    ('Transport', 'Transportation'),
+    ('Healthcare', 'Healthcare expenses'),
+    ('Transfer', 'Internal transfers'),
     ('Education', NULL)
-ON CONFLICT (name) DO NOTHING;
+ON CONFLICT (name) DO UPDATE
+SET description = EXCLUDED.description;
 
--- 2. Метки: Unused намеренно не назначается ни одной транзакции.
+-- 2. Tags: Unused is intentionally not assigned to any transaction.
 INSERT INTO tags (name) VALUES
     ('Important'),
     ('Recurring'),
@@ -32,7 +33,7 @@ INSERT INTO tags (name) VALUES
     ('Unused')
 ON CONFLICT (name) DO NOTHING;
 
--- 3. Пользователи: София и администратор без банковских счетов.
+-- 3. Users: Sofia and the administrator have no bank accounts.
 INSERT INTO users (full_name, email, password_hash, role) VALUES
     ('Demo Administrator', 'admin@neobank.example', '$2y$10$7QGrK3SBoQ55Qk7sfnf87eV.6WvtyLvxwVsQoPkjrugGX/mI5JOee', 'ADMIN'),
     ('Ana Rusu', 'ana@neobank.example', '$2y$10$88nalAY6z94CF998E39oDeNvMc/SDpXX1MnNiHDhRJxe0KRUsXpa6', 'USER'),
@@ -44,8 +45,18 @@ INSERT INTO users (full_name, email, password_hash, role) VALUES
     ('Sofia Arama', 'sofia@neobank.example', '$2y$10$88nalAY6z94CF998E39oDeNvMc/SDpXX1MnNiHDhRJxe0KRUsXpa6', 'USER')
 ON CONFLICT (email) DO NOTHING;
 
--- 4. Счета: user_id подставляется из таблицы users по email.
--- Счета NB-MDL-1006 и NB-MDL-1010 остаются без операций.
+INSERT INTO accounts (user_id, account_number, status)
+SELECT u.id, 'NB-ADMIN-' || u.id, 'ACTIVE'
+FROM users AS u
+WHERE u.role = 'ADMIN'
+AND NOT EXISTS (
+    SELECT 1
+    FROM accounts AS a
+    WHERE a.user_id = u.id
+);
+
+-- 4. Accounts: user_id is retrieved from the users table by email.
+-- Accounts NB-MDL-1006 and NB-MDL-1010 have no transactions.
 INSERT INTO accounts (user_id, account_number, status)
 SELECT u.id, v.account_number, v.status
 FROM (VALUES
@@ -64,9 +75,9 @@ JOIN users AS u ON u.email = v.email
 WHERE TRUE
 ON CONFLICT (account_number) DO NOTHING;
 
--- 5. Операции: NULL в источнике означает внешнее поступление;
--- NULL в получателе означает расход. Перевод имеет оба счета.
--- Номера счетов и названия категорий преобразуются в ID при вставке.
+-- 5. Transactions: NULL in the source account indicates incoming funds from an external source;
+-- NULL in the destination account indicates an expense. A transfer has both accounts.
+-- Account numbers and category names are resolved to IDs during insertion.
 INSERT INTO transactions
     (transaction_type, from_account_id, to_account_id, category_id, amount, operation_date, description)
 SELECT v.transaction_type, src.id, dst.id, c.id, v.amount, v.operation_date, v.description
@@ -114,7 +125,7 @@ WHERE NOT EXISTS (
     WHERE existing.description = v.description
 );
 
--- 6. Промежуточная таблица M:N: 20 связей, tagged_at заполняется DEFAULT.
+-- 6. M:N junction table: 20 associations; tagged_at is populated using DEFAULT.
 INSERT INTO transaction_tags (transaction_id, tag_id)
 SELECT t.id, g.id
 FROM (VALUES
@@ -141,12 +152,12 @@ FROM (VALUES
 ) AS v (transaction_description, tag_name)
 JOIN transactions AS t ON t.description = v.transaction_description
 JOIN tags AS g ON g.name = v.tag_name
-WHERE TRUE -- устраняет неоднозначность разбора INSERT ... SELECT ... ON CONFLICT
+WHERE TRUE -- resolves parsing ambiguity in INSERT ... SELECT ... ON CONFLICT
 ON CONFLICT (transaction_id, tag_id) DO NOTHING;
 
 COMMIT;
 
--- Проверяем количество строк в каждой таблице.
+-- Verify the number of rows in each table.
 SELECT table_name, row_count
 FROM (
     SELECT 'users' AS table_name, COUNT(*) AS row_count FROM users
@@ -162,7 +173,7 @@ FROM (
     SELECT 'transaction_tags' AS table_name, COUNT(*) AS row_count FROM transaction_tags
 ) AS counts;
 
--- Проверяем суммарный объём: ожидаем не меньше 88 строк.
+-- Verify the total row count: at least 88 rows are expected.
 SELECT (SELECT COUNT(*) FROM users)
      + (SELECT COUNT(*) FROM accounts)
      + (SELECT COUNT(*) FROM categories)
@@ -170,7 +181,7 @@ SELECT (SELECT COUNT(*) FROM users)
      + (SELECT COUNT(*) FROM transactions)
      + (SELECT COUNT(*) FROM transaction_tags) AS total_rows;
 
--- Проверяем отображение операций и счетов (для преподавателя).
+-- Verify the display of transactions and accounts (for the instructor).
 SELECT t.id, t.operation_date, t.transaction_type,
        src.account_number AS from_account,
        dst.account_number AS to_account,

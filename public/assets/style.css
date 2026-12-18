@@ -12,3 +12,36 @@
 .captcha-box strong{font-size:19px;letter-spacing:1px;color:#5e438d;margin:0 4px}
 .captcha-box input{max-width:235px;background:white}
 .captcha-note{font-size:11px;color:#786b87;margin:8px 0 0}
+
+/* Typography and readability improvements */
+
+body { font-size: 17px; line-height: 1.65; }
+.nav { font-size: 15px; }
+.eyebrow { font-size: 13px; }
+.button { font-size: 15px; min-height: 48px; }
+.hero p, .auth-panel p, .page-heading p { font-size: 18px; }
+.section-title h2, h2 { font-size: 26px; }
+.stat span { font-size: 15px; }
+.stat strong { font-size: 36px; }
+.category-card h3 { font-size: 18px; }
+.category-card p { font-size: 15px; }
+form label { font-size: 16px; }
+input:not([type=checkbox]), select, textarea { font-size: 16px; }
+.helper { font-size: 14px; }
+.error, .notice { font-size: 15px; }
+.balance-panel > span { font-size: 16px; }
+.balance-panel p { font-size: 15px; }
+.account-row strong { font-size: 16px; }
+.account-row small { font-size: 14px; }
+table { font-size: 15px; }
+th { font-size: 14px; }
+.tag { font-size: 13px; }
+.captcha-tag { font-size: 15px; }
+.captcha-time { font-size: 13px; }
+.captcha-box label { font-size: 16px; }
+.captcha-box strong { font-size: 23px; }
+.captcha-note { font-size: 14px; }
+.footer { font-size: 14px; }
+
+:root { --muted: #70687f; }
+

@@ -113,9 +113,9 @@ page_header('Transaction History', $user);
 
    </select></label>
 
-   <label>From Date<input type="date" name="date_from" value="<?= e($filters['date_from']) ?>"></label>
+   <label>From Date<input type="date" lang="en-GB" name="date_from" value="<?= e($filters['date_from']) ?>"></label>
 
-   <label>To Date<input type="date" name="date_to" value="<?= e($filters['date_to']) ?>"></label>
+   <label>To Date<input type="date" lang="en-GB" name="date_to" value="<?= e($filters['date_to']) ?>"></label>
 
    <label>Minimum Amount<input type="number" name="min_amount" min="0.01" step="0.01" value="<?= e($filters['min_amount']) ?>"></label>
 
